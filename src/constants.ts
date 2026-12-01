@@ -298,8 +298,6 @@ export type FillRule = (typeof FillRule)[keyof typeof FillRule];
 export const Pin = {
   Top: 'top',
   Bottom: 'bottom',
-  Left: 'left',
-  Right: 'right',
   Inset: 'inset',
 } as const;
 

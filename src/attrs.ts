@@ -609,7 +609,6 @@ export interface DividerAttr {
    * line; in a column it takes the full width.
    */
   width?: string;
-  debug?: boolean;
   /**
    * Puts the element, and everything in it, in an optional content group, which the viewer shows or
    * hides. print: printed, and not shown on screen. screen: shown on screen, and not printed. The
@@ -688,15 +687,11 @@ export interface ImgAttr {
    * line; in a column it takes the full width.
    */
   width?: string;
-  font?: string;
-  fontSize?: string;
-  gap?: string;
   padding?: string;
   background?: string;
   border?: string;
   radius?: string;
   paginate?: Paginate;
-  debug?: boolean;
   /**
    * Puts the element, and everything in it, in an optional content group, which the viewer shows or
    * hides. print: printed, and not shown on screen. screen: shown on screen, and not printed. The
@@ -1309,7 +1304,6 @@ export interface FieldAttr {
   height?: string;
   background?: string;
   border?: string;
-  debug?: boolean;
   /**
    * Puts the element, and everything in it, in an optional content group, which the viewer shows or
    * hides. print: printed, and not shown on screen. screen: shown on screen, and not printed. The
@@ -1366,9 +1360,8 @@ export interface BookmarkAttr {
  */
 export interface RegionAttr {
   /**
-   * Which edge the region sticks to. top and bottom work. left and right pass validation but are
-   * not implemented yet. inset places the region inside the columns, where top, height, col and
-   * colspan say.
+   * Which edge the region sticks to: top or bottom. inset places the region inside the columns,
+   * where top, height, col and colspan say.
    */
   pin: Pin;
   /**
@@ -1379,7 +1372,6 @@ export interface RegionAttr {
    * then pushes text on to a new page, it stays where it is, one page before the end.
    */
   page?: string;
-  w?: string;
   debug?: boolean;
   /**
    * For pin set to inset: the column the inset starts in, counted from 1 at the left. Defaults to
