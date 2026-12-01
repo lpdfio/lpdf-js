@@ -17,8 +17,10 @@
  * filesystem fallback in the browser.
  *
  * Renders run on a Web Worker, one at a time, so the page stays responsive. The
- * worker starts from a Blob URL: a page with a Content-Security-Policy allows
- * `blob:` in `worker-src`.
+ * worker starts from a Blob URL, and the engine is compiled on the page: a page
+ * with a Content-Security-Policy allows `blob:` in `worker-src`, and
+ * `'wasm-unsafe-eval'` in its `script-src`, or its `default-src` where it sets
+ * no `script-src`.
  */
 import initWasm, { check_license } from '../wasm/lpdf-web.js';
 import { encryptionArguments, maxMemoryMb, type EngineOptions, type RenderOptions } from './_shared';
