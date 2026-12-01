@@ -6,9 +6,9 @@
  *
  * Usage:
  *
- *   import { initLpdf } from 'lpdf/browser'
+ *   import { initLpdf } from '@lpdfio/lpdf/browser'
  *
- *   const lpdf = await initLpdf(new URL('./lpdf_bg.wasm', import.meta.url), licenseKey)
+ *   const lpdf = await initLpdf('/assets/lpdf_bg.wasm', licenseKey)
  *   const pdfBytes = await lpdf.render(xmlString)
  *   lpdf.loadFont('Inter', interFontBytes)
  *   const pdfBytes2 = await lpdf.render(xmlString2)
@@ -79,7 +79,7 @@ function secureRandomBytes(count: number): Uint8Array {
 // Spelled out rather than taken from the engine's glue (`InitInput`): the declarations of this entry reach
 // consumers, who have no glue file to resolve it in.
 /** Where `initLpdf` loads the engine from: a URL, a response, the bytes or the compiled module, or by default the
- * `lpdf_bg.wasm` next to this file. */
+ * `lpdf_bg.wasm` the package ships in `dist/wasm`. */
 type WasmSource = string | URL | Request | Response | BufferSource | WebAssembly.Module | null | undefined;
 
 /**
@@ -88,8 +88,8 @@ type WasmSource = string | URL | Request | Response | BufferSource | WebAssembly
  */
 async function compileEngine(source: WasmSource): Promise<WebAssembly.Module> {
     if (source instanceof WebAssembly.Module) return source;
-    // The WASM glue's own default: the engine next to this file.
-    const from = source ?? new URL('lpdf_bg.wasm', import.meta.url);
+    // The engine where the package ships it: dist/wasm, beside this file once it is built as dist/browser.js.
+    const from = source ?? new URL('wasm/lpdf_bg.wasm', import.meta.url);
     if (typeof from === 'string' || from instanceof URL || from instanceof Request) {
         return compileResponse(await fetch(from));
     }
@@ -207,8 +207,9 @@ export interface LpdfBrowser {
  * Initialise the lpdf WASM engine and return a browser renderer.
  *
  * @param wasmSource  - URL, path string, `Response`, or raw WASM bytes used to
- *                      load `lpdf_bg.wasm`.  Typically:
- *                      `new URL('./lpdf_bg.wasm', import.meta.url)`
+ *                      load `lpdf_bg.wasm`: where the site serves it, such as
+ *                      `'/assets/lpdf_bg.wasm'`. Left out, the engine the
+ *                      package ships, `dist/wasm/lpdf_bg.wasm`, beside this file.
  * @param licenseKey  - License key. Omit or pass an empty string to render unlicensed,
  *                      which draws the attribution line
  *                      (watermark applied).
