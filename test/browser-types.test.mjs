@@ -44,6 +44,11 @@ export async function render(wasm: URL): Promise<Uint8Array> {
   }
 }
 
+// Left out, the engine is the one the package ships.
+export async function unlicensed(): Promise<LpdfBrowser> {
+  return initLpdf();
+}
+
 // @ts-expect-error a license key is a string
 initLpdf(new URL('https://example.com/lpdf_bg.wasm'), 42);
 // @ts-expect-error bar-chart is not a chart type

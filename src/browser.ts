@@ -6,9 +6,9 @@
  *
  * Usage:
  *
- *   import { initLpdf } from 'lpdf/browser'
+ *   import { initLpdf } from '@lpdfio/lpdf/browser'
  *
- *   const lpdf = await initLpdf(new URL('./lpdf_bg.wasm', import.meta.url), licenseKey)
+ *   const lpdf = await initLpdf('/assets/lpdf_bg.wasm', licenseKey)
  *   const pdfBytes = await lpdf.render(xmlString)
  *   lpdf.loadFont('Inter', interFontBytes)
  *   const pdfBytes2 = await lpdf.render(xmlString2)
@@ -17,8 +17,10 @@
  * filesystem fallback in the browser.
  *
  * Renders run on a Web Worker, one at a time, so the page stays responsive. The
- * worker starts from a Blob URL: a page with a Content-Security-Policy allows
- * `blob:` in `worker-src`.
+ * worker starts from a Blob URL, and the engine is compiled on the page: a page
+ * with a Content-Security-Policy allows `blob:` in `worker-src`, and
+ * `'wasm-unsafe-eval'` in its `script-src`, or its `default-src` where it sets
+ * no `script-src`.
  */
 import initWasm, { check_license } from '../wasm/lpdf-web.js';
 import { encryptionArguments, maxMemoryMb, type EngineOptions, type RenderOptions } from './_shared';
@@ -77,7 +79,7 @@ function secureRandomBytes(count: number): Uint8Array {
 // Spelled out rather than taken from the engine's glue (`InitInput`): the declarations of this entry reach
 // consumers, who have no glue file to resolve it in.
 /** Where `initLpdf` loads the engine from: a URL, a response, the bytes or the compiled module, or by default the
- * `lpdf_bg.wasm` next to this file. */
+ * `lpdf_bg.wasm` the package ships in `dist/wasm`. */
 type WasmSource = string | URL | Request | Response | BufferSource | WebAssembly.Module | null | undefined;
 
 /**
@@ -86,8 +88,8 @@ type WasmSource = string | URL | Request | Response | BufferSource | WebAssembly
  */
 async function compileEngine(source: WasmSource): Promise<WebAssembly.Module> {
     if (source instanceof WebAssembly.Module) return source;
-    // The WASM glue's own default: the engine next to this file.
-    const from = source ?? new URL('lpdf_bg.wasm', import.meta.url);
+    // The engine where the package ships it: dist/wasm, beside this file once it is built as dist/browser.js.
+    const from = source ?? new URL('wasm/lpdf_bg.wasm', import.meta.url);
     if (typeof from === 'string' || from instanceof URL || from instanceof Request) {
         return compileResponse(await fetch(from));
     }
@@ -137,7 +139,7 @@ export interface LpdfBrowser {
      */
     loadFont(name: string, bytes: Uint8Array): void;
     /**
-     * Register raw image bytes (JPEG, PNG, WebP, GIF, TIFF or BMP) for an image name used in `<img name="…">`.
+     * Register raw image bytes (JPEG, PNG, WebP, GIF, TIFF, BMP or SVG) for an image name used in `<img name="…">`.
      * Call before `render`. Mutates the renderer in-place.
      */
     loadImage(name: string, bytes: Uint8Array): void;
@@ -205,8 +207,9 @@ export interface LpdfBrowser {
  * Initialise the lpdf WASM engine and return a browser renderer.
  *
  * @param wasmSource  - URL, path string, `Response`, or raw WASM bytes used to
- *                      load `lpdf_bg.wasm`.  Typically:
- *                      `new URL('./lpdf_bg.wasm', import.meta.url)`
+ *                      load `lpdf_bg.wasm`: where the site serves it, such as
+ *                      `'/assets/lpdf_bg.wasm'`. Left out, the engine the
+ *                      package ships, `dist/wasm/lpdf_bg.wasm`, beside this file.
  * @param licenseKey  - License key. Omit or pass an empty string to render unlicensed,
  *                      which draws the attribution line
  *                      (watermark applied).
@@ -217,7 +220,7 @@ export interface LpdfBrowser {
  *                      `maxMemoryMb` is not a whole number from 1 to 4096.
  */
 export async function initLpdf(
-    wasmSource: WasmSource,
+    wasmSource?: WasmSource,
     licenseKey = '',
     options: EngineOptions = {},
 ): Promise<LpdfBrowser> {
