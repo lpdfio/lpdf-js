@@ -24,7 +24,9 @@ it('initLpdf without a URL loads the engine the package ships', async () => {
         const { initLpdf } = await import('../dist/browser.js');
         const lpdf = await initLpdf();
         assert.equal(fetched.length, 1, 'the engine is fetched once');
-        assert.ok(existsSync(fileURLToPath(fetched[0])), `${fetched[0]} is a file of the package`);
+        // dist/ is what the package holds: the repo's wasm/ beside it is left out of the package.
+        assert.equal(fetched[0].href, new URL('../dist/wasm/lpdf_bg.wasm', import.meta.url).href);
+        assert.ok(existsSync(fileURLToPath(fetched[0])), `${fetched[0]} is built`);
         assert.equal(typeof lpdf.checkLicenseKey('').status, 'string', 'the engine answers');
     } finally {
         globalThis.fetch = realFetch;

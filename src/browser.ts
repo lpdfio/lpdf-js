@@ -220,7 +220,7 @@ export interface LpdfBrowser {
  *                      `maxMemoryMb` is not a whole number from 1 to 4096.
  */
 export async function initLpdf(
-    wasmSource: WasmSource,
+    wasmSource?: WasmSource,
     licenseKey = '',
     options: EngineOptions = {},
 ): Promise<LpdfBrowser> {
