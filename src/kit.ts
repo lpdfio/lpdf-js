@@ -160,7 +160,6 @@ export interface SectionAttr {
   /** How far this section's pages reach past their trim edge, such as `5mm`. Overrides the document's; `0mm` takes it away. */
   bleed?:       string;
   background?:  string;
-  title?:       string;
   debug?:       boolean;
   type?:        SectionType;
   tocIndentStep?: string;
