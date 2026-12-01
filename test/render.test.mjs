@@ -1282,12 +1282,12 @@ describe('LpdfKit section model', () => {
 
   it('LpdfKit.section options are serialised to attrs', () => {
     const sec = L.section(
-      { size: 'A4', background: '#ffffff', title: 'My Page' },
+      { size: 'A4', background: '#ffffff', bleed: '3mm' },
       [L.layout(null, [])],
     );
     assert.equal(sec.attrs.size, 'A4');
     assert.equal(sec.attrs.background, '#ffffff');
-    assert.equal(sec.attrs.title, 'My Page');
+    assert.equal(sec.attrs.bleed, '3mm');
   });
 
   it('LpdfKit.document serialises sections as nodes wire key', () => {
@@ -1313,10 +1313,10 @@ describe('LpdfLayout region', () => {
   });
 
   it('region options serialised to attrs', () => {
-    const node = L.region({ pin: 'bottom', page: 'first', w: '100pt' }, []);
+    const node = L.region({ pin: 'bottom', page: 'first', debug: true }, []);
     assert.equal(node.attrs.pin, 'bottom');
     assert.equal(node.attrs.page, 'first');
-    assert.equal(node.attrs.w, '100pt');
+    assert.equal(node.attrs.debug, true);
   });
 
   it('kitToXml emits region element', () => {
