@@ -2,7 +2,8 @@
 //
 // The WASM JS wrapper (dist/web/lpdf.js) and pdf-lib are both bundled in.
 // Only the WASM binary (lpdf_bg.wasm) stays external — consumers serve it
-// as a static asset and pass its URL to initLpdf().
+// as a static asset and pass its URL to initLpdf(), or leave the URL out and
+// initLpdf() fetches dist/wasm/lpdf_bg.wasm, beside dist/browser.js.
 //
 // The render worker, src/browser-worker.ts, is bundled first and goes into
 // dist/browser.js as text, which initLpdf() starts from a Blob URL: a consumer
