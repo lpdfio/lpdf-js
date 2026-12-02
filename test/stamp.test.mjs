@@ -32,6 +32,28 @@ async function pdf(pages = 2) {
   return new PdfEngine().render(`<lpdf version="1"><document>${sections.join('')}</document></lpdf>`);
 }
 
+/**
+ * A PDF of one blank page that is certified: its catalog's `/Perms` holds a `/DocMDP` signature, so the engine counts it
+ * as signed.
+ */
+function certifiedPdf() {
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R /Perms << /DocMDP << /Type /Sig >> >> >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>',
+  ];
+  let text = '%PDF-1.7\n';
+  let offsets = '';
+  objects.forEach((body, i) => {
+    offsets += `${String(text.length).padStart(10, '0')} 00000 n \n`;
+    text += `${i + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xref = text.length;
+  text += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets}`;
+  text += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new Uint8Array(Buffer.from(text, 'latin1'));
+}
+
 /** The text of what a stamp appended to `input`. */
 function update(input, output) {
   return Buffer.from(output.subarray(input.length)).toString('latin1');
@@ -80,6 +102,28 @@ describe('stamp', () => {
     await assert.rejects(
       () => engine.stamp(input, [{ image: png(10, 10), page: '1', width: '10pt', height: '10pt' }]),
       (e) => e instanceof LpdfRenderError && e.message === 'stamp 1: has no position: give it x and y, or an anchor',
+    );
+  });
+
+  it('rejects a signed PDF with the engine error unless allowSigned is set', async () => {
+    const input = certifiedPdf();
+    const stamps = [{ image: png(10, 10), page: '1', anchor: 'center', width: '50pt', height: '50pt' }];
+    const engine = new PdfEngine();
+    await assert.rejects(
+      () => engine.stamp(input, stamps),
+      (e) => e instanceof LpdfRenderError && e.message === 'the PDF is signed, and Acrobat shows a signature as invalid '
+        + 'once a stamp has changed a page after signing: set the allow-signed option to stamp it anyway',
+    );
+    const output = await engine.stamp(input, stamps, { allowSigned: true });
+    assert.ok(Buffer.from(output.subarray(0, input.length)).equals(Buffer.from(input)), 'the input bytes are kept');
+    assert.match(update(input, output), /\/LpdfStamp0 Do/);
+  });
+
+  it('refuses an option the engine does not have, by name', async () => {
+    const input = await pdf(1);
+    await assert.rejects(
+      () => new PdfEngine().stamp(input, [{ image: png(10, 10), page: '1', anchor: 'center', width: '50pt', height: '50pt' }], { allowsigned: true }),
+      (e) => e instanceof LpdfRenderError && e.message === "the stamp has no option 'allowsigned'",
     );
   });
 

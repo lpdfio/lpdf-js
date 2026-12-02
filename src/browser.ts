@@ -28,11 +28,11 @@ import type { PdfDocument } from './kit';
 import type { LicenseCheck } from './license';
 import type { RenderJob, RenderReply } from './render-job';
 import { RenderQueue, renderTimeout, type RenderWorker, type RenderWorkerEvents } from './render-queue';
-import { stampRequest, type StampAttr } from './stamp';
+import { stampRequest, type StampAttr, type StampOptions } from './stamp';
 import { mergeRequest, type MergeOptions, type MergeSource } from './merge';
 
 export type { EngineOptions, RenderOptions } from './_shared';
-export type { StampAttr } from './stamp';
+export type { StampAttr, StampOptions } from './stamp';
 export type { MergeSource, MergeOptions } from './merge';
 export { LpdfRenderError } from './render-error';
 export * from './constants';
@@ -171,14 +171,16 @@ export interface LpdfBrowser {
     render(input: string | PdfDocument, options?: RenderOptions): Promise<Uint8Array>;
     /**
      * Draw PNG images over the pages of an existing PDF, and return the PDF with them: the input, byte for byte, with
-     * an incremental update after it. Without a license key each stamped page gets the attribution line.
+     * an incremental update after it. A signed file is an error unless `allowSigned` is set: the bytes its signature
+     * covers stay, but Acrobat shows the signature as invalid, since the stamp changes a page after signing. Without a
+     * license key each stamped page gets the attribution line.
      *
      * The stamp runs on the Web Worker, as a render does, and rejects with an `LpdfRenderError` when the engine
      * refuses the PDF or a stamp.
      *
      * @throws {TypeError} when a stamp's `image` is not the PNG's bytes.
      */
-    stamp(pdf: Uint8Array, stamps: StampAttr[]): Promise<Uint8Array>;
+    stamp(pdf: Uint8Array, stamps: StampAttr[], options?: StampOptions): Promise<Uint8Array>;
     /**
      * Merge existing PDFs into one PDF made for printing: each source page drawn on a page of the size it has as a
      * viewer shows it, with the annotations that print flattened from their stored appearances, and its layers carried
@@ -282,8 +284,8 @@ export async function initLpdf(
             return queue.render(job, timeout);
         },
 
-        async stamp(pdf: Uint8Array, stamps: StampAttr[]): Promise<Uint8Array> {
-            const { stamps: json, images } = stampRequest(stamps);
+        async stamp(pdf: Uint8Array, stamps: StampAttr[], options?: StampOptions): Promise<Uint8Array> {
+            const { stamps: json, images, options: optionsJson } = stampRequest(stamps, options);
             const job: RenderJob = {
                 licenseKey,
                 now: nowUnix(),
@@ -294,7 +296,7 @@ export async function initLpdf(
                 files: new Map(),
                 profiles: new Map(),
                 markdownStyles: new Map(),
-                document: { pdf, stamps: json },
+                document: { pdf, stamps: json, options: optionsJson },
                 encryption: [null, null, false, new Uint8Array()],
             };
             return queue.render(job, timeout);

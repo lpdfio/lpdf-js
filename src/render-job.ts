@@ -19,7 +19,7 @@ export interface WasmRenderEngine {
     ): Uint8Array;
     render_invoice_tree_pdf(json: string, invoice_xml: Uint8Array): Uint8Array;
     extract_invoice_data(invoice_xml: Uint8Array, invoice_map: string | null): string;
-    stamp(pdf: Uint8Array, stamps: string): Uint8Array;
+    stamp(pdf: Uint8Array, stamps: string, options: string): Uint8Array;
     merge(pdfs: Uint8Array, sources: string, options: string): Uint8Array;
     load_font(name: string, bytes: Uint8Array): void;
     load_image(name: string, bytes: Uint8Array): void;
@@ -37,8 +37,8 @@ export type EncryptionArguments = [string | null, string | null, boolean, Uint8A
 
 /**
  * One render: the document and every file it needs, already read, since a worker reads nothing itself. A stamp runs as
- * a render does, with the PDF and the JSON of its stamps as its document and their PNGs as its images, and a merge with
- * its files and options.
+ * a render does, with the PDF and the JSON of its stamps and options as its document and their PNGs as its images, and
+ * a merge with its files and options.
  */
 export interface RenderJob {
     licenseKey: string;
@@ -60,7 +60,7 @@ export interface RenderJob {
     document:
         | { xml: string; data: string | null; invoice?: { xml: Uint8Array; map: string | null; data: string } }
         | { tree: string; invoice?: { xml: Uint8Array } }
-        | { pdf: Uint8Array; stamps: string }
+        | { pdf: Uint8Array; stamps: string; options: string }
         | { pdfs: Uint8Array; sources: string; options: string }
         | { invoiceXml: Uint8Array; invoiceMap: string | null };
     encryption: EncryptionArguments;
@@ -132,7 +132,7 @@ function made(engine: WasmRenderEngine, job: RenderJob): Uint8Array {
             : engine.render_tree_pdf(document.tree, ...job.encryption);
     }
     return 'stamps' in document
-        ? engine.stamp(document.pdf, document.stamps)
+        ? engine.stamp(document.pdf, document.stamps, document.options)
         : engine.merge(document.pdfs, document.sources, document.options);
 }
 
