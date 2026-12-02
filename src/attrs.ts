@@ -1453,71 +1453,80 @@ export interface ChartAttr {
   width?: string;
   /**
    * Written before every number of the chart, the steps and the value labels: $ writes $41,200.
+   * Bars, lines and areas only: refused on any other kind.
    */
   prefix?: string;
   /**
    * Written after every number of the chart: % writes 12%, and " ms" writes 12 ms. With values in
-   * thousands, suffix="k" writes $412k.
+   * thousands, suffix="k" writes $412k. Bars, lines and areas only: refused on any other kind.
    */
   suffix?: string;
   /**
    * The decimals of the value labels, 0 to 6, and of the shares in the legend of a pie or a donut,
    * which are whole percents unless it says otherwise. Left out, a value is written with the
-   * decimals it has. The steps of the axis take the decimals their size needs.
+   * decimals it has. The steps of the axis take the decimals their size needs. Refused on a
+   * sparkline, which writes no number.
    */
   decimals?: number;
   /**
    * A number the value axis reaches down to at least, which takes it below zero: min="-50". It only
    * widens the axis: a value below it still fits. On a line, whose axis fits its values, min="0"
-   * brings the axis down to zero. A sparkline reaches it too, though it draws no axis.
+   * brings the axis down to zero. A sparkline reaches it too, though it draws no axis. Refused on a
+   * pie or a donut, which has no axis.
    */
   min?: number;
   /**
    * A number the value axis reaches at least: max="100" for percentages, or the same max on charts
    * meant to be compared side by side, such as the sparklines of a table. It only widens the axis:
-   * a value above it still fits.
+   * a value above it still fits. Refused on a pie or a donut, which has no axis.
    */
   max?: number;
   /**
    * The character between the groups of three digits of a number, or empty for none. Default ,:
    * with decimal-mark="," and thousands-mark=".", 1234.5 is written 1.234,5; with a space, 1 234,5.
+   * Bars, lines and areas only: refused on any other kind, as a share of a pie or a donut is 100 at
+   * most.
    */
   thousandsMark?: string;
   /**
-   * The character before the decimals of a number. Default ., and it can't be the thousands-mark.
+   * The character before the decimals of a number. Default ., and on a bar, a line or an area chart
+   * it can't be the thousands-mark. Refused on a sparkline, which writes no number.
    */
   decimalMark?: string;
   /**
    * The space between the plot and the axis labels, and between them and the legend. Default s,
-   * from the space row of the tokens.
+   * from the space row of the tokens. Refused on a sparkline, which has neither.
    */
   gap?: string;
   /**
-   * The space between the bars of one category, side by side. Default a tenth of a bar.
+   * The space between the bars of one category, side by side. Default a tenth of a bar. Bars only:
+   * refused on any other kind.
    */
   barGap?: string;
   /**
    * The space between categories. Default a quarter of the room of a category. The bars take the
-   * room the two gaps leave.
+   * room the two gaps leave. Bars only: refused on any other kind.
    */
   categoryGap?: string;
   /**
    * Where the legend goes, which lists each series with its label and its color, or each slice of a
    * pie or a donut with its label, its color and its share of the whole, 22%: bottom, top, right,
    * or none. Default bottom with two series or more, and none with one; right for a pie or a donut.
+   * Refused on a sparkline, which has none.
    */
   legend?: ChartLegend;
   /**
    * Writes each value at the end of its bar or over its point. A point lower than the points beside
    * it has its value under it, where its line doesn't run. The total of a stack goes at the end of
-   * the stack or over its top. Default false. A sparkline writes none.
+   * the stack or over its top. Default false. Bars, lines and areas only: refused on any other
+   * kind.
    */
   valueLabels?: boolean;
   /**
    * The width of every line of a line, an area or a sparkline chart, a length such as 2pt: 1.5pt by
    * default, and 1pt for a sparkline. 0 draws no line, so an area is its fill alone. Every line
    * takes the same width: which line is the current one and which the comparison is told by the
-   * series' color.
+   * series' color. Lines, areas and sparklines only: refused on any other kind.
    */
   strokeWidth?: string;
   /**
@@ -1531,7 +1540,15 @@ export interface ChartAttr {
    * fit ends in an ellipsis. Donuts only: refused on any other kind.
    */
   holeText?: string;
+  /**
+   * The font of the chart's text, its labels, steps and legend. Default the font of the text around
+   * it. Refused on a sparkline, which has no text.
+   */
   font?: string;
+  /**
+   * The size of the chart's text, a length or a name from the text-size row of the tokens. Default
+   * the size of the text around it. Refused on a sparkline, which has no text.
+   */
   fontSize?: string;
   /**
    * The color of the chart's text, its labels, steps and legend, and of its zero line. Default the
@@ -1574,13 +1591,15 @@ export interface ChartSeriesAttr {
 export interface ChartCategoryAttr {
   /**
    * The category's label, under its bars or its point, or beside the bars with
-   * direction="horizontal", or in the legend of a pie or a donut, before the slice's share.
+   * direction="horizontal", or in the legend of a pie or a donut, before the slice's share. Refused
+   * in a sparkline, which writes no label.
    */
   label?: string;
   /**
    * The color of the category's bar, in a bar chart of one series, where the series' color is the
    * default, or of its slice in a pie or a donut, where the default is the next color of the
-   * palette.
+   * palette. Refused on any other kind, and in a bar chart of two series or more, whose bars take
+   * the colors of their series.
    */
   color?: string;
 }
