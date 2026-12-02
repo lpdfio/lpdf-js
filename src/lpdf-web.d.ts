@@ -38,9 +38,9 @@ declare module '*/wasm/lpdf-web.js' {
     ): Uint8Array;
     /**
      * Draw PNG stamps, loaded with `load_image`, over the pages of a PDF, and return it with them as an incremental
-     * update. `stamps` is the JSON of the stamps, each naming its image.
+     * update. `stamps` is the JSON of the stamps, each naming its image, and `options` the JSON of the options.
      */
-    stamp(pdf: Uint8Array, stamps: string): Uint8Array;
+    stamp(pdf: Uint8Array, stamps: string, options: string): Uint8Array;
     /**
      * Merge PDFs into one made for printing. `pdfs` holds the files' bytes one after the other, `sources` is the JSON
      * list that cuts them up (`[{ "name": "a.pdf", "length": 1234 }, …]`), and `options` the JSON of the options.

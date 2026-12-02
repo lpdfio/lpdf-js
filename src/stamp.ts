@@ -42,13 +42,38 @@ export interface StampAttr {
   maxGrow?: number;
 }
 
+/** What a stamp does beyond its defaults. Each is off by default. */
+export interface StampOptions {
+  /**
+   * Stamp a file that is signed. The bytes its signature covers stay as they were, but Acrobat shows the signature as
+   * invalid, since the stamp changes a page after signing. Without it, a signed file is an error.
+   */
+  allowSigned?: boolean;
+}
+
+/** The names the engine reads the options by. */
+const OPTION_NAMES: Record<keyof StampOptions, string> = {
+  allowSigned: 'allow-signed',
+};
+
+/** The stamps and options as the engine takes them. */
+export interface StampArguments {
+  /** The JSON of the stamps, each naming its image. */
+  stamps: string;
+  /** The images by name. */
+  images: Map<string, Uint8Array>;
+  /** The JSON of the options. */
+  options: string;
+}
+
 /**
- * The stamps as the engine takes them: the JSON of the stamps, each naming its image, and the images by name. The same
- * bytes, given to several stamps, go under one name.
+ * The stamps and options as the engine takes them: the JSON of the stamps, each naming its image, the images by name,
+ * and the options' JSON. The same bytes, given to several stamps, go under one name. An option the engine doesn't have
+ * is passed on as it is, for the engine to refuse by name.
  *
  * @throws {TypeError} when a stamp's `image` is not the PNG's bytes.
  */
-export function stampRequest(stamps: StampAttr[]): { stamps: string; images: Map<string, Uint8Array> } {
+export function stampRequest(stamps: StampAttr[], options: StampOptions = {}): StampArguments {
   const images = new Map<string, Uint8Array>();
   const names = new Map<Uint8Array, string>();
   const list = stamps.map(({ image, maxGrow, ...rest }, i) => {
@@ -63,5 +88,8 @@ export function stampRequest(stamps: StampAttr[]): { stamps: string; images: Map
     }
     return { ...rest, image: name, ...(maxGrow === undefined ? {} : { 'max-grow': maxGrow }) };
   });
-  return { stamps: JSON.stringify(list), images };
+  const wire = Object.fromEntries(
+    Object.entries(options ?? {}).map(([key, value]) => [OPTION_NAMES[key as keyof StampOptions] ?? key, value]),
+  );
+  return { stamps: JSON.stringify(list), images, options: JSON.stringify(wire) };
 }

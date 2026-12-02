@@ -4,7 +4,7 @@ export { PdfEngine, LpdfRenderError } from './engine';
 // ── Shared types ──────────────────────────────────────────────────────────────
 export type { RenderOptions, EngineOptions } from './_shared';
 export type { LicenseCheck, LicenseStatus } from './license';
-export type { StampAttr } from './stamp';
+export type { StampAttr, StampOptions } from './stamp';
 export type { MergeSource, MergeOptions } from './merge';
 
 // ── Constants for the schema's enumerations ───────────────────────────────────

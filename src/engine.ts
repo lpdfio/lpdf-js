@@ -8,7 +8,7 @@ import type { DocumentAssets, PdfDocument } from './kit';
 import type { LicenseCheck } from './license';
 import { LpdfRenderError } from './render-error';
 import type { RenderJob, RenderReply } from './render-job';
-import { stampRequest, type StampAttr } from './stamp';
+import { stampRequest, type StampAttr, type StampOptions } from './stamp';
 import { mergeRequest, type MergeOptions, type MergeSource } from './merge';
 import { RenderQueue, renderTimeout, type RenderWorker, type RenderWorkerEvents } from './render-queue';
 import { onThreadEngine } from './thread-engine';
@@ -244,19 +244,21 @@ export class PdfEngine {
    * each image is drawn in its stamp's box, over the pages its `page` names.
    *
    * The output is the input, byte for byte, with an incremental update after it, so an owner password and its
-   * permissions stay, and so does a digital signature, for the revision it signed. A PDF/A file stays PDF/A. Without a
-   * license key each stamped page gets the attribution line in its top-right corner. A stamp covers what is under it
-   * and does not remove it: the text under an image can still be selected and found, so a stamp is not a redaction.
+   * permissions stay. A signed file is an error unless `allowSigned` is set: the bytes its signature covers stay, but
+   * Acrobat shows the signature as invalid, since the stamp changes a page after signing. A PDF/A file stays PDF/A.
+   * Without a license key each stamped page gets the attribution line in its top-right corner. A stamp covers what is
+   * under it and does not remove it: the text under an image can still be selected and found, so a stamp is not a
+   * redaction.
    *
    * The stamp runs on a worker thread, as a render does, with its `timeout` and `maxMemoryMb`. It rejects with an
-   * `LpdfRenderError` when the input is not a PDF, needs a password to open, or doesn't have a page a stamp names, and
-   * when an image is not a PNG or a stamp's options are wrong.
+   * `LpdfRenderError` when the input is not a PDF, needs a password to open, is signed without `allowSigned`, or
+   * doesn't have a page a stamp names, and when an image is not a PNG or a stamp's options are wrong.
    *
    * @throws {TypeError} when a stamp's `image` is not the PNG's bytes.
    */
-  async stamp(pdf: Uint8Array, stamps: StampAttr[]): Promise<Uint8Array> {
+  async stamp(pdf: Uint8Array, stamps: StampAttr[], options?: StampOptions): Promise<Uint8Array> {
     this._throwIfDisposed();
-    const { stamps: json, images } = stampRequest(stamps);
+    const { stamps: json, images, options: optionsJson } = stampRequest(stamps, options);
     const job: RenderJob = {
       licenseKey: this._licenseKey,
       now: nowUnix(),
@@ -267,7 +269,7 @@ export class PdfEngine {
       files: new Map(),
       profiles: new Map(),
       markdownStyles: new Map(),
-      document: { pdf, stamps: json },
+      document: { pdf, stamps: json, options: optionsJson },
       encryption: [null, null, false, new Uint8Array()],
     };
     renderQueue ??= new RenderQueue(startNodeWorker);
