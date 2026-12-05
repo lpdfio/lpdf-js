@@ -23,7 +23,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const consumer = `
 import {
   initLpdf, NoAttr, LpdfRenderError, ChartType, PageSize,
-  type ChartAttr, type LpdfBrowser, type PdfDocument, type RenderOptions, type StampAttr,
+  type ChartAttr, type LpdfBrowser, type PdfDocument, type PdfSource, type RenderOptions, type SplitOptions, type StampAttr,
 } from '@lpdfio/lpdf/browser';
 
 const none: null = NoAttr;
@@ -44,6 +44,12 @@ export async function render(wasm: URL): Promise<Uint8Array> {
   }
 }
 
+// A split answers a PDF for each piece.
+export async function pieces(lpdf: LpdfBrowser, source: PdfSource): Promise<Uint8Array[]> {
+  const split: SplitOptions = { allowRestricted: true };
+  return [...await lpdf.split(source, ['1', '2-last'], split), ...await lpdf.splitEvery(source, 2)];
+}
+
 // Left out, the engine is the one the package ships.
 export async function unlicensed(): Promise<LpdfBrowser> {
   return initLpdf();
@@ -51,6 +57,8 @@ export async function unlicensed(): Promise<LpdfBrowser> {
 
 // @ts-expect-error a license key is a string
 initLpdf(new URL('https://example.com/lpdf_bg.wasm'), 42);
+// @ts-expect-error a source has a name
+const nameless: PdfSource = { pdf: new Uint8Array() };
 // @ts-expect-error bar-chart is not a chart type
 const wrong: ChartAttr = { type: 'bar-chart', height: '200pt' };
 `;

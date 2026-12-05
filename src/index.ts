@@ -5,7 +5,9 @@ export { PdfEngine, LpdfRenderError } from './engine';
 export type { RenderOptions, EngineOptions } from './_shared';
 export type { LicenseCheck, LicenseStatus } from './license';
 export type { StampAttr, StampOptions } from './stamp';
-export type { MergeSource, MergeOptions } from './merge';
+export type { PdfSource } from './pdf-source';
+export type { MergeOptions } from './merge';
+export type { SplitOptions } from './split';
 
 // ── Constants for the schema's enumerations ───────────────────────────────────
 export * from './constants';
