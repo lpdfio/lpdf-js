@@ -319,10 +319,9 @@ export class PdfEngine {
   /**
    * Split an existing PDF into pieces of `pages` pages each, the last one shorter when they don't divide, and return
    * them in order (Node.js): `splitEvery(source, 1)` is a PDF for each page. It makes and refuses pieces as `split`
-   * does.
+   * does, and refuses a count of pages that is not whole and 1 or more.
    *
    * @throws {TypeError} when the source is not an object with a `name` and the PDF's bytes in `pdf`.
-   * @throws {RangeError} when `pages` is not a whole number.
    */
   async splitEvery(source: PdfSource, pages: number, options?: SplitOptions): Promise<Uint8Array[]> {
     this._throwIfDisposed();

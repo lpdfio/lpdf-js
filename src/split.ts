@@ -47,17 +47,12 @@ export function splitRequest(source: PdfSource, pieces: string[], options: Split
 }
 
 /**
- * A split of `source` into a piece for each `pages` pages, as the engine takes it. A count of 0 goes to the engine,
- * which refuses it with the file's name, as in every SDK.
+ * A split of `source` into a piece for each `pages` pages, as the engine takes it. A count that is not whole and 1 or
+ * more goes to the engine, which refuses it naming the file, as in every SDK.
  *
  * @throws {TypeError} when the source is not an object with a `name` and the PDF's bytes in `pdf`.
- * @throws {RangeError} when `pages` is not a whole number from 0 to 4294967295, which the engine's call can't take: it
- *   would read -1 as 4294967295 and 2.5 as 2.
  */
 export function splitEveryRequest(source: PdfSource, pages: number, options: SplitOptions = {}): SplitArguments {
   checkSource(source, 'the source');
-  if (!Number.isInteger(pages) || pages < 0 || pages > 0xFFFF_FFFF) {
-    throw new RangeError(`pages is the number of pages a piece holds, from 1 up, not ${pages}`);
-  }
   return { split: source.pdf, name: source.name, every: pages, options: optionsJson(options, OPTION_NAMES) };
 }

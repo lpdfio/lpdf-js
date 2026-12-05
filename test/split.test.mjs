@@ -16,6 +16,25 @@ function pageCount(output) {
   return Buffer.from(output).toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g)?.length ?? 0;
 }
 
+/** A PDF of one empty page whose catalog holds a certifying signature, which is what makes a file signed. */
+function certifiedPdf() {
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R /Perms << /DocMDP << /Type /Sig >> >> >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>',
+  ];
+  let text = '%PDF-1.7\n';
+  let offsets = '';
+  objects.forEach((body, i) => {
+    offsets += `${String(text.length).padStart(10, '0')} 00000 n \n`;
+    text += `${i + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xref = text.length;
+  text += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets}`;
+  text += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new Uint8Array(Buffer.from(text, 'latin1'));
+}
+
 describe('split', () => {
   it('returns a PDF for each page scope, in order, with the pages it names', async () => {
     const five = { name: 'five.pdf', pdf: await pdf(5) };
@@ -53,6 +72,17 @@ describe('split', () => {
     assert.ok(pieces.every((piece) => !Buffer.from(piece).toString('latin1').includes('/Encrypt')));
   });
 
+  it('refuses a signed file unless allowSigned is set', async () => {
+    const signed = { name: 'signed.pdf', pdf: certifiedPdf() };
+    const engine = new PdfEngine();
+    await assert.rejects(
+      () => engine.split(signed, ['1']),
+      (e) => e instanceof LpdfRenderError && e.message.startsWith('signed.pdf: the file is signed')
+        && e.message.includes('set the allow-signed option to split it'),
+    );
+    assert.deepEqual((await engine.split(signed, ['1'], { allowSigned: true })).map(pageCount), [1]);
+  });
+
   it('refuses an option the engine does not have, by name', async () => {
     const one = { name: 'one.pdf', pdf: await pdf() };
     await assert.rejects(
@@ -61,19 +91,17 @@ describe('split', () => {
     );
   });
 
-  it('rejects pieces of no page with the engine\'s error, and a count it can\'t take with a RangeError', async () => {
+  it('rejects a count of pages that is not whole and 1 or more, naming the file', async () => {
     const one = { name: 'one.pdf', pdf: await pdf() };
     const engine = new PdfEngine();
-    await assert.rejects(
-      () => engine.splitEvery(one, 0),
-      (e) => e instanceof LpdfRenderError && e.message === 'one.pdf: a piece holds 1 page or more, not 0',
-    );
-    for (const pages of [-1, 2.5, 2 ** 32, Number.NaN]) {
+    for (const pages of [0, -1, 2.5, Number.NaN]) {
       await assert.rejects(
         () => engine.splitEvery(one, pages),
-        (e) => e instanceof RangeError && e.message === `pages is the number of pages a piece holds, from 1 up, not ${pages}`,
+        (e) => e instanceof LpdfRenderError && e.message === `one.pdf: a piece holds a whole number of pages, 1 or more, not ${pages}`,
       );
     }
+    // More pages a piece than the file has, past what a 32-bit count holds, is one piece of all of it.
+    assert.equal((await engine.splitEvery(one, 2 ** 32)).length, 1);
   });
 
   it('throws a TypeError for a source that is not a name and bytes, or pieces that are not a list', async () => {

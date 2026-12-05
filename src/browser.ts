@@ -218,7 +218,6 @@ export interface LpdfBrowser {
      * does: `splitEvery(source, 1)` is a PDF for each page.
      *
      * @throws {TypeError} when the source is not an object with a `name` and the PDF's bytes in `pdf`.
-     * @throws {RangeError} when `pages` is not a whole number.
      */
     splitEvery(source: PdfSource, pages: number, options?: SplitOptions): Promise<Uint8Array[]>;
     /**
