@@ -29,11 +29,15 @@ import type { LicenseCheck } from './license';
 import type { RenderJob, RenderReply } from './render-job';
 import { RenderQueue, renderTimeout, type RenderWorker, type RenderWorkerEvents } from './render-queue';
 import { stampRequest, type StampAttr, type StampOptions } from './stamp';
-import { mergeRequest, type MergeOptions, type MergeSource } from './merge';
+import { mergeRequest, type MergeOptions } from './merge';
+import type { PdfSource } from './pdf-source';
+import { splitEveryRequest, splitRequest, type SplitOptions } from './split';
 
 export type { EngineOptions, RenderOptions } from './_shared';
 export type { StampAttr, StampOptions } from './stamp';
-export type { MergeSource, MergeOptions } from './merge';
+export type { PdfSource } from './pdf-source';
+export type { MergeOptions } from './merge';
+export type { SplitOptions } from './split';
 export { LpdfRenderError } from './render-error';
 export * from './constants';
 export type {
@@ -184,17 +188,39 @@ export interface LpdfBrowser {
     /**
      * Merge existing PDFs into one PDF made for printing: each source page drawn on a page of the size it has as a
      * viewer shows it, with the annotations that print flattened from their stored appearances, and its layers carried
-     * over. A file that needs a password, a file whose owner restricts printing or copying (unless `allowRestricted`), a
-     * signed file (unless `allowSigned`), a form field that has a value and no stored appearance and a file that can't be
-     * read are each an error that names the file. `doubleSided` adds a blank side after a document with an odd number of
-     * pages. Without a license key each merged page gets the attribution line.
+     * over. A file that needs a password, a file whose owner restricts printing or copying (unless `allowRestricted`),
+     * a signed file (unless `allowSigned`), a form field that has a value and no stored appearance, or a value in a
+     * form that asks a viewer to redraw its fields (NeedAppearances), and a file that can't be read are each an error
+     * that names the file. `doubleSided` adds a blank side after a document with an odd number of pages. Without a
+     * license key each merged page gets the attribution line.
      *
      * The merge runs on the Web Worker, as a render does, and rejects with an `LpdfRenderError` when the engine
      * refuses a file.
      *
      * @throws {TypeError} when a source is not an object with a `name` and the PDF's bytes in `pdf`.
      */
-    merge(sources: MergeSource[], options?: MergeOptions): Promise<Uint8Array>;
+    merge(sources: PdfSource[], options?: MergeOptions): Promise<Uint8Array>;
+    /**
+     * Split an existing PDF into a PDF for each page scope of `pieces`, such as `3`, `2-4` or `5-last`, and return them
+     * in order. A piece holds its scope's pages in the file's order, each once, made as `merge` makes its pages, and
+     * holds only what its pages use. The source is refused as `merge` refuses a file, and every error names the file,
+     * and the piece and its scope when it is about one. Without a license key each page of each piece gets the
+     * attribution line.
+     *
+     * The split runs on the Web Worker, as a render does, and rejects with an `LpdfRenderError` when the engine
+     * refuses the file or a piece.
+     *
+     * @throws {TypeError} when the source is not an object with a `name` and the PDF's bytes in `pdf`, or `pieces` is
+     *   not a list.
+     */
+    split(source: PdfSource, pieces: string[], options?: SplitOptions): Promise<Uint8Array[]>;
+    /**
+     * Split an existing PDF into pieces of `pages` pages each, the last one shorter when they don't divide, as `split`
+     * does: `splitEvery(source, 1)` is a PDF for each page.
+     *
+     * @throws {TypeError} when the source is not an object with a `name` and the PDF's bytes in `pdf`.
+     */
+    splitEvery(source: PdfSource, pages: number, options?: SplitOptions): Promise<Uint8Array[]>;
     /**
      * Ask the engine what a license key is: valid, expired, for another product, and which
      * license and key it is. Defaults to the key this renderer was created with.
@@ -238,6 +264,21 @@ export async function initLpdf(
     const fileMap  = new Map<string, Uint8Array>();
     const profileMap = new Map<string, Uint8Array>();
     const markdownStyles = new Map<string, string>();
+
+    /** A job for `document` alone, which needs none of the files loaded here: a stamp, with its PNGs, a merge or a split. */
+    const jobOf = (document: RenderJob['document'], images = new Map<string, Uint8Array>()): RenderJob => ({
+        licenseKey,
+        now: nowUnix(),
+        maxMemoryMb: memory,
+        createdOn: undefined,
+        fonts: new Map(),
+        images,
+        files: new Map(),
+        profiles: new Map(),
+        markdownStyles: new Map(),
+        document,
+        encryption: [null, null, false, new Uint8Array()],
+    });
 
     return {
         loadFont(name: string, bytes: Uint8Array): void {
@@ -286,38 +327,19 @@ export async function initLpdf(
 
         async stamp(pdf: Uint8Array, stamps: StampAttr[], options?: StampOptions): Promise<Uint8Array> {
             const { stamps: json, images, options: optionsJson } = stampRequest(stamps, options);
-            const job: RenderJob = {
-                licenseKey,
-                now: nowUnix(),
-                maxMemoryMb: memory,
-                createdOn: undefined,
-                fonts: new Map(),
-                images,
-                files: new Map(),
-                profiles: new Map(),
-                markdownStyles: new Map(),
-                document: { pdf, stamps: json, options: optionsJson },
-                encryption: [null, null, false, new Uint8Array()],
-            };
-            return queue.render(job, timeout);
+            return queue.render(jobOf({ pdf, stamps: json, options: optionsJson }, images), timeout);
         },
 
-        async merge(sources: MergeSource[], options?: MergeOptions): Promise<Uint8Array> {
-            const { pdfs, sources: index, options: json } = mergeRequest(sources, options);
-            const job: RenderJob = {
-                licenseKey,
-                now: nowUnix(),
-                maxMemoryMb: memory,
-                createdOn: undefined,
-                fonts: new Map(),
-                images: new Map(),
-                files: new Map(),
-                profiles: new Map(),
-                markdownStyles: new Map(),
-                document: { pdfs, sources: index, options: json },
-                encryption: [null, null, false, new Uint8Array()],
-            };
-            return queue.render(job, timeout);
+        async merge(sources: PdfSource[], options?: MergeOptions): Promise<Uint8Array> {
+            return queue.render(jobOf(mergeRequest(sources, options)), timeout);
+        },
+
+        async split(source: PdfSource, pieces: string[], options?: SplitOptions): Promise<Uint8Array[]> {
+            return queue.split(jobOf(splitRequest(source, pieces, options)), timeout);
+        },
+
+        async splitEvery(source: PdfSource, pages: number, options?: SplitOptions): Promise<Uint8Array[]> {
+            return queue.split(jobOf(splitEveryRequest(source, pages, options)), timeout);
         },
     };
 }

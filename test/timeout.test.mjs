@@ -4,7 +4,9 @@
 // except that a document holding `<!-- spin N -->` makes the render spin for N seconds, or for ever with
 // `<!-- spin forever -->`, and one holding `<!-- trap -->` or `<!-- overflow -->` traps, or runs out of stack as some
 // browsers report it, after which free() throws as wasm-bindgen's does on an engine left borrowed. The read of an
-// invoice holding `<!-- spin forever -->` spins too. The real engine renders the largest fixture in well under a second.
+// invoice holding `<!-- spin forever -->` spins too, and so do a split, a merge and a stamp of a PDF that is only
+// `%spin forever`, which trap on one that is only `%trap`. The real engine renders the largest fixture in well under a
+// second.
 //
 // Run with: node --test test/timeout.test.mjs
 //
@@ -26,6 +28,17 @@ const DIST = fileURLToPath(new URL('../dist', import.meta.url));
 const STAND_IN = `
 const real = require('./lpdf-real.js');
 
+/** Spins for ever on a PDF that is only \`%spin forever\`, and traps on one that is only \`%trap\`. */
+function actOn(engine, pdf) {
+    const mark = Buffer.from(pdf).toString('latin1');
+    if (mark === '%trap') {
+        engine.trapped = true;
+        throw new WebAssembly.RuntimeError('unreachable');
+    }
+    if (mark !== '%spin forever') return;
+    for (;;) { /* spin */ }
+}
+
 class LpdfEngine extends real.LpdfEngine {
     render_pdf(xml, ...rest) {
         if (xml.includes('<!-- trap -->')) {
@@ -46,6 +59,26 @@ class LpdfEngine extends real.LpdfEngine {
     extract_invoice_data(xml, map) {
         if (!Buffer.from(xml).toString('utf8').includes('<!-- spin forever -->')) return super.extract_invoice_data(xml, map);
         for (;;) { /* spin */ }
+    }
+
+    split(pdf, ...rest) {
+        actOn(this, pdf);
+        return super.split(pdf, ...rest);
+    }
+
+    split_every(pdf, ...rest) {
+        actOn(this, pdf);
+        return super.split_every(pdf, ...rest);
+    }
+
+    merge(pdfs, ...rest) {
+        actOn(this, pdfs);
+        return super.merge(pdfs, ...rest);
+    }
+
+    stamp(pdf, ...rest) {
+        actOn(this, pdf);
+        return super.stamp(pdf, ...rest);
     }
 
     free() {
@@ -117,6 +150,22 @@ describe('the timeout', () => {
         );
     });
 
+    it('names the split, the merge and the stamp that run past the timeout', async () => {
+        const engine = L.engine({ timeout: 1 });
+        const pdf = new TextEncoder().encode('%spin forever');
+        // The stand-in spins before the engine reads the image, so any bytes stand for one.
+        const png = new Uint8Array([0x89]);
+        const runs = [
+            ['The split', () => engine.split({ name: 'long.pdf', pdf }, ['1'])],
+            ['The split', () => engine.splitEvery({ name: 'long.pdf', pdf }, 1)],
+            ['The merge', () => engine.merge([{ name: 'long.pdf', pdf }])],
+            ['The stamp', () => engine.stamp(pdf, [{ image: png, page: '1', x: '0pt', y: '0pt', width: '1pt', height: '1pt' }])],
+        ];
+        for (const [work, run] of runs) {
+            await assert.rejects(run, (e) => e instanceof LpdfRenderError && e.message === `${work} timed out after 1 second.`);
+        }
+    });
+
     it('lets a render run past the default with no limit at a timeout of 0', async () => {
         const { seconds, pdf, error } = await timedRender(L.engine({ timeout: 0 }), spinning(6));
 
@@ -174,6 +223,25 @@ describe('the timeout', () => {
             name: 'LpdfRenderError', message: ENGINE_CRASHED, cause: 'RangeError: Maximum call stack size exceeded.',
         });
         compareOrUpdate('bench_m', await renderFixture(engine, 'bench_m'));
+    });
+
+    it('names the split, the merge and the stamp that crash the engine, and asks for their PDFs', async () => {
+        const engine = L.engine();
+        const pdf = new TextEncoder().encode('%trap');
+        // The stand-in traps before the engine reads the image, so any bytes stand for one.
+        const stamp = { image: new Uint8Array([0x89]), page: '1', x: '0pt', y: '0pt', width: '1pt', height: '1pt' };
+        const runs = [
+            ['split', 'the PDF', () => engine.split({ name: 'bad.pdf', pdf }, ['1'])],
+            ['split', 'the PDF', () => engine.splitEvery({ name: 'bad.pdf', pdf }, 1)],
+            ['merge', 'the PDFs', () => engine.merge([{ name: 'bad.pdf', pdf }])],
+            ['stamp', 'the PDF', () => engine.stamp(pdf, [stamp])],
+        ];
+        for (const [work, files, run] of runs) {
+            const message = `The engine crashed during the ${work}. This is a bug in Lpdf, or the ${work} ran out of `
+                + `memory before its cap stopped it: please report it with ${files} at `
+                + 'https://github.com/lpdfio/lpdf/issues.';
+            await assert.rejects(run, { name: 'LpdfRenderError', message, cause: 'RuntimeError: unreachable' });
+        }
     });
 
     it('renders a fixture right with a timeout of 0', { skip: !HAS_FIXTURES }, async () => {

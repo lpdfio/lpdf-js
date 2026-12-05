@@ -2,14 +2,7 @@
  * Merge: existing PDFs drawn into one PDF made for printing, by `merge` on the engine. Shared by the Node.js and
  * browser entry points.
  */
-
-/** One file to merge: its name, which every error about it names, and its bytes. */
-export interface MergeSource {
-  /** The file's name, such as `contract-b.pdf`. Every error about the file names it. */
-  name: string;
-  /** The PDF's bytes. */
-  pdf: Uint8Array;
-}
+import { checkSource, optionsJson, type PdfSource } from './pdf-source';
 
 /** What a merge does beyond its defaults. Each is off by default. */
 export interface MergeOptions {
@@ -50,27 +43,17 @@ export interface MergeArguments {
  *
  * @throws {TypeError} when a source is not an object with a `name` and the PDF's bytes in `pdf`.
  */
-export function mergeRequest(sources: MergeSource[], options: MergeOptions = {}): MergeArguments {
+export function mergeRequest(sources: PdfSource[], options: MergeOptions = {}): MergeArguments {
   if (!Array.isArray(sources)) {
     throw new TypeError('merge takes a list of sources, each with a name and the PDF\'s bytes');
   }
-  const index = sources.map((source, i) => {
-    if (source === null || typeof source !== 'object' || typeof source.name !== 'string') {
-      throw new TypeError(`source ${i + 1}: must be an object with a name, a string, and the PDF's bytes in pdf`);
-    }
-    if (!(source.pdf instanceof Uint8Array)) {
-      throw new TypeError(`source ${i + 1} (${source.name}): pdf must be the PDF's bytes, a Uint8Array`);
-    }
-    return { name: source.name, length: source.pdf.length };
-  });
-  const pdfs = new Uint8Array(index.reduce((total, { length }) => total + length, 0));
+  sources.forEach((source, i) => checkSource(source, `source ${i + 1}`));
+  const pdfs = new Uint8Array(sources.reduce((total, { pdf }) => total + pdf.length, 0));
   let at = 0;
   for (const { pdf } of sources) {
     pdfs.set(pdf, at);
     at += pdf.length;
   }
-  const wire = Object.fromEntries(
-    Object.entries(options ?? {}).map(([key, value]) => [OPTION_NAMES[key as keyof MergeOptions] ?? key, value]),
-  );
-  return { pdfs, sources: JSON.stringify(index), options: JSON.stringify(wire) };
+  const index = sources.map(({ name, pdf }) => ({ name, length: pdf.length }));
+  return { pdfs, sources: JSON.stringify(index), options: optionsJson(options, OPTION_NAMES) };
 }

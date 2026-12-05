@@ -9,7 +9,9 @@ import type { LicenseCheck } from './license';
 import { LpdfRenderError } from './render-error';
 import type { RenderJob, RenderReply } from './render-job';
 import { stampRequest, type StampAttr, type StampOptions } from './stamp';
-import { mergeRequest, type MergeOptions, type MergeSource } from './merge';
+import { mergeRequest, type MergeOptions } from './merge';
+import type { PdfSource } from './pdf-source';
+import { splitEveryRequest, splitRequest, type SplitOptions } from './split';
 import { RenderQueue, renderTimeout, type RenderWorker, type RenderWorkerEvents } from './render-queue';
 import { onThreadEngine } from './thread-engine';
 
@@ -259,21 +261,8 @@ export class PdfEngine {
   async stamp(pdf: Uint8Array, stamps: StampAttr[], options?: StampOptions): Promise<Uint8Array> {
     this._throwIfDisposed();
     const { stamps: json, images, options: optionsJson } = stampRequest(stamps, options);
-    const job: RenderJob = {
-      licenseKey: this._licenseKey,
-      now: nowUnix(),
-      maxMemoryMb: this._maxMemoryMb,
-      createdOn: undefined,
-      fonts: new Map(),
-      images,
-      files: new Map(),
-      profiles: new Map(),
-      markdownStyles: new Map(),
-      document: { pdf, stamps: json, options: optionsJson },
-      encryption: [null, null, false, new Uint8Array()],
-    };
     renderQueue ??= new RenderQueue(startNodeWorker);
-    return renderQueue.render(job, this._timeout);
+    return renderQueue.render(this._jobOf({ pdf, stamps: json, options: optionsJson }, images), this._timeout);
   }
 
   /**
@@ -284,8 +273,10 @@ export class PdfEngine {
    * printing, not for reading on screen, and its version is the highest among the sources'.
    *
    * Each source opens without a password. A file that needs one, a file whose owner password restricts printing or
-   * copying (unless `allowRestricted`), a signed file (unless `allowSigned`), a form field that has a value and no stored
-   * appearance, which would print blank, and a file that can't be read are each an error that names the file.
+   * copying (unless `allowRestricted`), a signed file (unless `allowSigned`), a form field that has a value and no
+   * stored appearance, which would print blank, or a value in a form that asks a viewer to redraw its fields
+   * (NeedAppearances), which may print out of date, and a file that can't be read are each an error that names the
+   * file.
    * `doubleSided` adds a blank side after a document with an odd number of pages. Without a license key each merged page
    * gets the attribution line in its top-right corner, with no link.
    *
@@ -294,24 +285,53 @@ export class PdfEngine {
    *
    * @throws {TypeError} when a source is not an object with a `name` and the PDF's bytes in `pdf`.
    */
-  async merge(sources: MergeSource[], options?: MergeOptions): Promise<Uint8Array> {
+  async merge(sources: PdfSource[], options?: MergeOptions): Promise<Uint8Array> {
     this._throwIfDisposed();
-    const { pdfs, sources: index, options: json } = mergeRequest(sources, options);
-    const job: RenderJob = {
-      licenseKey: this._licenseKey,
-      now: nowUnix(),
-      maxMemoryMb: this._maxMemoryMb,
-      createdOn: undefined,
-      fonts: new Map(),
-      images: new Map(),
-      files: new Map(),
-      profiles: new Map(),
-      markdownStyles: new Map(),
-      document: { pdfs, sources: index, options: json },
-      encryption: [null, null, false, new Uint8Array()],
-    };
+    const document = mergeRequest(sources, options);
     renderQueue ??= new RenderQueue(startNodeWorker);
-    return renderQueue.render(job, this._timeout);
+    return renderQueue.render(this._jobOf(document), this._timeout);
+  }
+
+  /**
+   * Split an existing PDF into a PDF for each page scope of `pieces`, and return them in order (Node.js). A scope is
+   * written as a stamp's `page` is: `3`, `2-4`, `1,3,5-last`, `last`, `odd`, `even` or `each`. A piece holds its
+   * scope's pages in the file's order, each once, and pieces may share pages.
+   *
+   * Each piece is made as `merge` makes its pages: each page drawn as it looked, with the annotations that print
+   * flattened, so forms, links and bookmarks are gone. A piece holds only what its pages use, so one page of a long
+   * file comes out small. The source is refused as `merge` refuses a file: one that needs a password, one whose owner
+   * restricts printing or copying (unless `allowRestricted`), a signed one (unless `allowSigned`), one with a form
+   * field on a piece's page that has a value and no stored appearance, which would print blank, or a value in a form
+   * that asks a viewer to redraw its fields (NeedAppearances), which may print out of date, and one that can't be read.
+   * Every error names the file, and an error about one piece names the piece and its scope, such as
+   * `contract.pdf: piece 2 (4-9): the PDF has no page 9: it has 5 pages`. A split makes 10,000 pieces at most. Without
+   * a license key each page of each piece gets the attribution line in its top-right corner.
+   *
+   * The split runs on a worker thread, as a render does, with its `timeout` and `maxMemoryMb`, and rejects with an
+   * `LpdfRenderError` for any of those errors.
+   *
+   * @throws {TypeError} when the source is not an object with a `name` and the PDF's bytes in `pdf`, or `pieces` is
+   *   not a list.
+   */
+  async split(source: PdfSource, pieces: string[], options?: SplitOptions): Promise<Uint8Array[]> {
+    this._throwIfDisposed();
+    const document = splitRequest(source, pieces, options);
+    renderQueue ??= new RenderQueue(startNodeWorker);
+    return renderQueue.split(this._jobOf(document), this._timeout);
+  }
+
+  /**
+   * Split an existing PDF into pieces of `pages` pages each, the last one shorter when they don't divide, and return
+   * them in order (Node.js): `splitEvery(source, 1)` is a PDF for each page. It makes and refuses pieces as `split`
+   * does, and refuses a count of pages that is not whole and 1 or more.
+   *
+   * @throws {TypeError} when the source is not an object with a `name` and the PDF's bytes in `pdf`.
+   */
+  async splitEvery(source: PdfSource, pages: number, options?: SplitOptions): Promise<Uint8Array[]> {
+    this._throwIfDisposed();
+    const document = splitEveryRequest(source, pages, options);
+    renderQueue ??= new RenderQueue(startNodeWorker);
+    return renderQueue.split(this._jobOf(document), this._timeout);
   }
 
   /**
@@ -323,21 +343,8 @@ export class PdfEngine {
    */
   async _readInvoice(invoiceXml: Uint8Array, invoiceMap: string | null): Promise<string> {
     this._throwIfDisposed();
-    const job: RenderJob = {
-      licenseKey: this._licenseKey,
-      now: nowUnix(),
-      maxMemoryMb: this._maxMemoryMb,
-      createdOn: undefined,
-      fonts: new Map(),
-      images: new Map(),
-      files: new Map(),
-      profiles: new Map(),
-      markdownStyles: new Map(),
-      document: { invoiceXml, invoiceMap },
-      encryption: [null, null, false, new Uint8Array()],
-    };
     renderQueue ??= new RenderQueue(startNodeWorker);
-    return new TextDecoder().decode(await renderQueue.render(job, this._timeout));
+    return new TextDecoder().decode(await renderQueue.render(this._jobOf({ invoiceXml, invoiceMap }), this._timeout));
   }
 
   /**
@@ -358,6 +365,26 @@ export class PdfEngine {
       : { tree: (job.document as { tree: string }).tree, invoice: { xml: invoice.xml } };
     renderQueue ??= new RenderQueue(startNodeWorker);
     return renderQueue.render(job, this._timeout);
+  }
+
+  /**
+   * A job for `document` alone, which needs none of the files loaded on the engine: a stamp, with its PNGs as
+   * `images`, a merge, a split, or the read of an invoice.
+   */
+  private _jobOf(document: RenderJob['document'], images = new Map<string, Uint8Array>()): RenderJob {
+    return {
+      licenseKey: this._licenseKey,
+      now: nowUnix(),
+      maxMemoryMb: this._maxMemoryMb,
+      createdOn: undefined,
+      fonts: new Map(),
+      images,
+      files: new Map(),
+      profiles: new Map(),
+      markdownStyles: new Map(),
+      document,
+      encryption: [null, null, false, new Uint8Array()],
+    };
   }
 
   /**

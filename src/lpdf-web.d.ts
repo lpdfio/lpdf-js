@@ -47,6 +47,16 @@ declare module '*/wasm/lpdf-web.js' {
      */
     merge(pdfs: Uint8Array, sources: string, options: string): Uint8Array;
     /**
+     * Split a PDF into a PDF for each page scope of `pieces`, the JSON list of the scopes, made as a merge makes its
+     * pages. `name` is the file's name, which every error names, and `options` the JSON of the options.
+     */
+    split(pdf: Uint8Array, name: string, pieces: string, options: string): Uint8Array[];
+    /**
+     * Split a PDF into pieces of `pages` pages each, the last one shorter when they don't divide, as `split` does. A
+     * count that is not whole and 1 or more is refused, naming the file.
+     */
+    split_every(pdf: Uint8Array, name: string, pages: number, options: string): Uint8Array[];
+    /**
      * Render XML with the values of a Factur-X invoice bound under the prefix of `invoice_map`, and make the file a
      * Factur-X invoice with `invoice_xml` attached. `invoice_data` is the JSON of the values read from the invoice.
      */

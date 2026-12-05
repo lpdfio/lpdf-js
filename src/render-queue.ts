@@ -1,5 +1,5 @@
-import { LpdfRenderError } from './render-error';
-import type { RenderJob, RenderReply } from './render-job';
+import { LpdfRenderError, workOf } from './render-error';
+import type { Made, RenderJob, RenderReply } from './render-job';
 
 /** The seconds a render may run when `timeout` is left out. A timeout of 0 means no limit. */
 export const DEFAULT_TIMEOUT = 5;
@@ -19,7 +19,7 @@ export interface RenderWorker {
 
 /** What a worker tells the queue. */
 export interface RenderWorkerEvents {
-    /** The render it was sent ended, with a PDF or an error. */
+    /** The render it was sent ended, with a PDF, a split's PDFs or an error. */
     replied(reply: RenderReply): void;
     /** The worker failed outside a render, or stopped. */
     failed(message: string): void;
@@ -31,7 +31,7 @@ export type StartRenderWorker = (events: RenderWorkerEvents) => RenderWorker;
 interface PendingRender {
     job: RenderJob;
     timeout: number;
-    resolve(bytes: Uint8Array): void;
+    resolve(made: Made): void;
     reject(error: LpdfRenderError): void;
     timer?: ReturnType<typeof setTimeout>;
 }
@@ -66,13 +66,27 @@ export class RenderQueue {
     constructor(private readonly _start: StartRenderWorker) {}
 
     /**
-     * Renders `job` once the renders before it have ended. Its timeout counts from when it starts.
+     * Renders `job`, which is not a split, once the renders before it have ended. Its timeout counts from when it
+     * starts.
      *
      * @param timeout - The seconds it may run, 0 for no limit.
      * @returns The PDF; rejects with an `LpdfRenderError` when the engine refuses the document or the render runs
      *   past its timeout.
      */
-    render(job: RenderJob, timeout: number): Promise<Uint8Array> {
+    async render(job: RenderJob, timeout: number): Promise<Uint8Array> {
+        return (await this._queue(job, timeout) as { bytes: Uint8Array }).bytes;
+    }
+
+    /**
+     * Runs `job`, a split, as `render` runs a render.
+     *
+     * @returns The PDF of each piece, in order; rejects as `render` does.
+     */
+    async split(job: RenderJob, timeout: number): Promise<Uint8Array[]> {
+        return (await this._queue(job, timeout) as { pieces: Uint8Array[] }).pieces;
+    }
+
+    private _queue(job: RenderJob, timeout: number): Promise<Made> {
         return new Promise((resolve, reject) => {
             this._waiting.push({ job, timeout, resolve, reject });
             this._next();
@@ -128,10 +142,10 @@ export class RenderQueue {
         if (!pending) return;
         this._running = undefined;
         clearTimeout(pending.timer);
-        if ('bytes' in reply) {
-            pending.resolve(reply.bytes);
-        } else {
+        if ('error' in reply) {
             pending.reject(new LpdfRenderError(reply.error, reply.cause));
+        } else {
+            pending.resolve(reply);
         }
         this._next();
     }
@@ -139,8 +153,7 @@ export class RenderQueue {
     private _timedOut(pending: PendingRender): void {
         if (pending !== this._running) return;
         this._dropWorker();
-        // What ran past it: a render, or the read of an invoice before the render of `generatePdf`.
-        const what = 'invoiceXml' in pending.job.document ? 'The reading of the invoice' : 'The render';
-        this._settle({ error: `${what} timed out after ${seconds(pending.timeout)}.`, broken: true });
+        const error = `The ${workOf(pending.job.document)} timed out after ${seconds(pending.timeout)}.`;
+        this._settle({ error, broken: true });
     }
 }
