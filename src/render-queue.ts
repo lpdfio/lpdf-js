@@ -153,8 +153,19 @@ export class RenderQueue {
     private _timedOut(pending: PendingRender): void {
         if (pending !== this._running) return;
         this._dropWorker();
-        // What ran past it: a render, or the read of an invoice before the render of `generatePdf`.
-        const what = 'invoiceXml' in pending.job.document ? 'The reading of the invoice' : 'The render';
-        this._settle({ error: `${what} timed out after ${seconds(pending.timeout)}.`, broken: true });
+        const error = `${workOf(pending.job.document)} timed out after ${seconds(pending.timeout)}.`;
+        this._settle({ error, broken: true });
     }
+}
+
+/**
+ * What a job runs, as an error about it names it: a render, a stamp, a merge, a split, or the read of an invoice before
+ * the render of `generatePdf`.
+ */
+function workOf(document: RenderJob['document']): string {
+    if ('invoiceXml' in document) return 'The reading of the invoice';
+    if ('stamps' in document) return 'The stamp';
+    if ('sources' in document) return 'The merge';
+    if ('split' in document) return 'The split';
+    return 'The render';
 }

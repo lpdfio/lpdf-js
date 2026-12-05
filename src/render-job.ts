@@ -56,9 +56,10 @@ export interface RenderJob {
     profiles: Map<string, Uint8Array>;
     markdownStyles: Map<string, string>;
     /**
-     * An XML document with its data as JSON, a document tree as JSON, a PDF to stamp, PDFs to merge, or a PDF to split. An invoice of
-     * `LCrossIndustryInvoice.generatePdf` comes with the document: its XML, and for a template the map and the values
-     * read from the XML, as JSON. Before that render, the invoice comes alone, with its map, to be read.
+     * An XML document with its data as JSON, a document tree as JSON, a PDF to stamp, PDFs to merge, or a PDF to
+     * split. An invoice of `LCrossIndustryInvoice.generatePdf` comes with the document: its XML, and for a template the
+     * map and the values read from the XML, as JSON. Before that render, the invoice comes alone, with its map, to be
+     * read.
      */
     document:
         | { xml: string; data: string | null; invoice?: { xml: Uint8Array; map: string | null; data: string } }
@@ -72,9 +73,9 @@ export interface RenderJob {
 
 /**
  * What the worker sends back: the PDF, or for an invoice to read the JSON of its values in UTF-8, the PDFs of a split,
- * or the engine's error. `broken` says that the engine trapped, after which its memory can't be trusted, so the worker is replaced
- * before the next render. A crash of the engine has the error every SDK gives for one, and the engine's own as its
- * `cause`.
+ * or the engine's error. `broken` says that the engine trapped, after which its memory can't be trusted, so the worker
+ * is replaced before the next render. A crash of the engine has the error every SDK gives for one, and the engine's
+ * own as its `cause`.
  */
 export type RenderReply = Made | { error: string; broken: boolean; cause?: string };
 
@@ -135,7 +136,7 @@ function made(engine: WasmRenderEngine, job: RenderJob): Made {
     return { bytes: madeFile(engine, document, job.encryption) };
 }
 
-/** The one file the engine makes of a document that isn't a split: a PDF, or the JSON of an invoice's values, in UTF-8. */
+/** The one file the engine makes of a document that isn't a split: a PDF, or an invoice's values as JSON in UTF-8. */
 function madeFile(
     engine: WasmRenderEngine, document: Exclude<RenderJob['document'], SplitArguments>, encryption: EncryptionArguments,
 ): Uint8Array {
