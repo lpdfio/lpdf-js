@@ -2,7 +2,7 @@
  * A render as a worker runs it: everything the engine needs, sent in one message, and the reply that comes back.
  * Shared by the Node worker and the browser's.
  */
-import { ENGINE_CRASHED } from './render-error';
+import { engineCrashed, workOf } from './render-error';
 import type { SplitArguments } from './split';
 
 /** The engine's render calls, as wasm-bindgen exposes them in both builds. */
@@ -107,7 +107,7 @@ export function runRenderJob(createEngine: (licenseKey: string) => WasmRenderEng
         // engine part way through a call: its memory can't be trusted. Either is a crash of the engine.
         const crashed = e instanceof WebAssembly.RuntimeError || e instanceof RangeError;
         reply = crashed
-            ? { error: ENGINE_CRASHED, broken: true, cause: `${e.name}: ${e.message}` }
+            ? { error: engineCrashed(workOf(job.document)), broken: true, cause: `${e.name}: ${e.message}` }
             : { error: e instanceof Error ? e.message : String(e), broken: false };
     }
     // An engine left part way through a call is still borrowed, and wasm-bindgen's free() throws "attempted to take

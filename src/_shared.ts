@@ -15,7 +15,7 @@ export interface EngineOptions {
   /**
    * The megabytes of memory a render may allocate: 1024 when left out, a whole number from 1 to 4096. A render that
    * needs more rejects with an `LpdfRenderError` that names the cap. What the engine holds before the render, such as
-   * the fonts it loaded, doesn't count.
+   * the fonts it loaded, doesn't count. A stamp, a merge and a split have the same cap.
    */
   maxMemoryMb?: number;
 }
