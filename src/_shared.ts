@@ -7,7 +7,8 @@ import type { EncryptionArguments } from './render-job';
 export interface EngineOptions {
   /**
    * The seconds a render may run before it rejects with an `LpdfRenderError` that names the limit: 5 when left out,
-   * no limit at 0. A render runs on a worker, which is stopped at the limit and replaced for the next render.
+   * no limit at 0. A render runs on a worker, which is stopped at the limit and replaced for the next render. A stamp,
+   * a merge and a split have the same limit, and their error names them: `The split timed out after 5 seconds.`
    */
   timeout?: number;
 

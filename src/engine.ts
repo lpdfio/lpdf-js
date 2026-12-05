@@ -273,8 +273,10 @@ export class PdfEngine {
    * printing, not for reading on screen, and its version is the highest among the sources'.
    *
    * Each source opens without a password. A file that needs one, a file whose owner password restricts printing or
-   * copying (unless `allowRestricted`), a signed file (unless `allowSigned`), a form field that has a value and no stored
-   * appearance, which would print blank, and a file that can't be read are each an error that names the file.
+   * copying (unless `allowRestricted`), a signed file (unless `allowSigned`), a form field that has a value and no
+   * stored appearance, which would print blank, or a value in a form that asks a viewer to redraw its fields
+   * (NeedAppearances), which may print out of date, and a file that can't be read are each an error that names the
+   * file.
    * `doubleSided` adds a blank side after a document with an odd number of pages. Without a license key each merged page
    * gets the attribution line in its top-right corner, with no link.
    *
@@ -298,8 +300,9 @@ export class PdfEngine {
    * Each piece is made as `merge` makes its pages: each page drawn as it looked, with the annotations that print
    * flattened, so forms, links and bookmarks are gone. A piece holds only what its pages use, so one page of a long
    * file comes out small. The source is refused as `merge` refuses a file: one that needs a password, one whose owner
-   * restricts printing or copying (unless `allowRestricted`), a signed one (unless `allowSigned`), one with a form field
-   * on a piece's page that has a value and no stored appearance, which would print blank, and one that can't be read.
+   * restricts printing or copying (unless `allowRestricted`), a signed one (unless `allowSigned`), one with a form
+   * field on a piece's page that has a value and no stored appearance, which would print blank, or a value in a form
+   * that asks a viewer to redraw its fields (NeedAppearances), which may print out of date, and one that can't be read.
    * Every error names the file, and an error about one piece names the piece and its scope, such as
    * `contract.pdf: piece 2 (4-9): the PDF has no page 9: it has 5 pages`. A split makes 10,000 pieces at most. Without
    * a license key each page of each piece gets the attribution line in its top-right corner.

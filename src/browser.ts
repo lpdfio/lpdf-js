@@ -188,10 +188,11 @@ export interface LpdfBrowser {
     /**
      * Merge existing PDFs into one PDF made for printing: each source page drawn on a page of the size it has as a
      * viewer shows it, with the annotations that print flattened from their stored appearances, and its layers carried
-     * over. A file that needs a password, a file whose owner restricts printing or copying (unless `allowRestricted`), a
-     * signed file (unless `allowSigned`), a form field that has a value and no stored appearance and a file that can't be
-     * read are each an error that names the file. `doubleSided` adds a blank side after a document with an odd number of
-     * pages. Without a license key each merged page gets the attribution line.
+     * over. A file that needs a password, a file whose owner restricts printing or copying (unless `allowRestricted`),
+     * a signed file (unless `allowSigned`), a form field that has a value and no stored appearance, or a value in a
+     * form that asks a viewer to redraw its fields (NeedAppearances), and a file that can't be read are each an error
+     * that names the file. `doubleSided` adds a blank side after a document with an odd number of pages. Without a
+     * license key each merged page gets the attribution line.
      *
      * The merge runs on the Web Worker, as a render does, and rejects with an `LpdfRenderError` when the engine
      * refuses a file.
