@@ -28,7 +28,8 @@ export function engineCrashed(work: string): string {
 export const ENGINE_CRASHED = engineCrashed('render');
 
 /**
- * Thrown when the lpdf engine returns a layout or parse error, a render runs past its timeout or its memory cap, or
+ * Thrown when the engine refuses a document, a stamp, an invoice or the file of a merge or a split, saying what to
+ * change; a render, a stamp, a merge, a split or the reading of an invoice runs past its timeout or its memory cap; or
  * the engine crashes.
  */
 export class LpdfRenderError extends Error {
