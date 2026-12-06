@@ -466,8 +466,10 @@ function decodeXml(value: string): string {
 /**
  * The attributes of each `<tag>` element in XML, read as the engine reads them: comments and CDATA sections are left
  * out, a quoted value may hold a `>`, either quote may be used, and the values are decoded.
+ *
+ * @internal
  */
-function xmlElements(xml: string, tag: string): Map<string, string>[] {
+export function xmlElements(xml: string, tag: string): Map<string, string>[] {
   const elements: Map<string, string>[] = [];
   // Attribute values may contain '>', so quoted runs are matched whole.
   const re = new RegExp(`<${tag}\\b((?:[^>"']|"[^"]*"|'[^']*')*)>`, 'g');
@@ -481,8 +483,12 @@ function xmlElements(xml: string, tag: string): Map<string, string>[] {
   return elements;
 }
 
-/** The `ref ?? name → src` pairs of the `<font>`, `<image>`, `<file>` or `<profile>` elements in XML. */
-function extractAssetSrcs(xml: string, tag: 'font' | 'image' | 'file' | 'profile'): Map<string, string> {
+/**
+ * The `ref ?? name → src` pairs of the `<font>`, `<image>`, `<file>` or `<profile>` elements in XML.
+ *
+ * @internal
+ */
+export function extractAssetSrcs(xml: string, tag: 'font' | 'image' | 'file' | 'profile'): Map<string, string> {
   const result = new Map<string, string>();
   for (const attributes of xmlElements(xml, tag)) {
     const key = attributes.get('ref') ?? attributes.get('name');
@@ -492,8 +498,12 @@ function extractAssetSrcs(xml: string, tag: 'font' | 'image' | 'file' | 'profile
   return result;
 }
 
-/** The `src` of each `<markdown-styles>` in XML. */
-function markdownStylesSrcs(xml: string): string[] {
+/**
+ * The `src` of each `<markdown-styles>` in XML.
+ *
+ * @internal
+ */
+export function markdownStylesSrcs(xml: string): string[] {
   const srcs: string[] = [];
   for (const attributes of xmlElements(xml, 'markdown-styles')) {
     const src = attributes.get('src');
