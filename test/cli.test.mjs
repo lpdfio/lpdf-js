@@ -301,6 +301,19 @@ describe('lpdf convert and the date of a file', () => {
     assert.deepEqual(first.stdout, second.stdout);
   });
 
+  it('dates a .md file in a template that asks for PDF/A with the time it renders', () => {
+    const template = `<lpdf version="1"><assets><font name="body" src="${FONT}"/></assets><document font="body">`
+      + '<output pdfa="2b"/><section><markdown><markdown-content data-value="markdown"/></markdown></section>'
+      + '</document></lpdf>';
+    const dir = folder({ 'archive.xml': template, 'notes.md': 'Notes to keep\n' });
+    const before = now();
+    const run = lpdf(['convert', '--input', 'notes.md', '--template', 'archive.xml', '--output', 'notes.pdf'], dir);
+    const after = now();
+    assert.equal(run.status, 0, run.stderr);
+    const date = creationDate(readFileSync(join(dir, 'notes.pdf')));
+    assert(date !== null && before <= date && date <= after, `${before} <= ${date} <= ${after}`);
+  });
+
   it('dates the PDF/A document of a folder and not the others', () => {
     const dir = folder({ 'in/archive.xml': fontDoc('<output pdfa="2b"/>'), 'in/plain.xml': fontDoc('') });
     const run = lpdf(['convert', '--input', 'in', '--output', 'out'], dir);
