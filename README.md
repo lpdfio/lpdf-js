@@ -47,7 +47,8 @@ import { L, NoAttr } from '@lpdfio/lpdf'
 
 ## Command line
 
-The package has a command, `lpdf`, that renders a document to PDF and writes the code that builds it, for JavaScript, Python, Java, C# or PHP:
+The package has a command, `lpdf`, that renders a document to PDF and
+writes the code that builds it, for JavaScript, Python, Java, C# or PHP:
 
 ```bash
 npx @lpdfio/lpdf convert --input invoice.xml --data invoice.json --output invoice.pdf

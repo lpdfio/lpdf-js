@@ -140,6 +140,10 @@ describe('lpdf convert', () => {
     ['image', doc('<text>x</text>', { assets: '<image name="logo" src="images/logo.png"/>' }), 'images/logo.png'],
     ['styles', '<lpdf version="1"><document><section><markdown><markdown-styles src="styles/look.xml"/>'
       + '<markdown-content>x</markdown-content></markdown></section></document></lpdf>', 'styles/look.xml'],
+    ['file', doc('<text>x</text>', { output: '<attachments><file name="terms.txt" src="files/terms.txt"/></attachments>' }),
+      'files/terms.txt'],
+    ['profile', doc('<text>x</text>', { assets: '<profile name="press" src="profiles/press.icc"/>' }),
+      'profiles/press.icc'],
   ]) {
     it(`names the ${kind} it cannot read, by its path from the working folder`, () => {
       const dir = folder({ 'invoices/doc.xml': xml });
@@ -149,6 +153,14 @@ describe('lpdf convert', () => {
       assert.equal(existsSync(join(dir, 'doc.pdf')), false);
     });
   }
+
+  it('names a file it cannot read by its absolute path when the document gives one', () => {
+    const missing = join(folder(), 'fonts', 'brand.ttf');
+    const dir = folder({ 'invoices/doc.xml': doc('<text>x</text>', { assets: `<font name="brand" src="${missing}"/>` }) });
+    const run = lpdf(['convert', '--input', 'invoices/doc.xml', '--output', 'doc.pdf'], dir);
+    assert.equal(run.status, 1);
+    assert(run.stderr.startsWith(`Render error: Failed to read the font '${missing}': `), run.stderr);
+  });
 
   it('refuses a document that asks for encryption, since it takes no passwords', () => {
     const dir = folder({ 'doc.xml': doc('<text>x</text>', { output: '<output encrypt="aes-256"/>' }) });
@@ -213,6 +225,19 @@ describe('lpdf convert with a .md file', () => {
     assert.equal(run.status, 1);
     assert(run.stderr.startsWith(`Render error: Failed to read the image '${join('notes', 'images', 'pixel.png')}': `),
       run.stderr);
+  });
+
+  it('reads an image the file gives by its absolute path from there, and names it by that path', () => {
+    const images = folder({ 'pixel.png': PIXEL });
+    const absolute = (src) => `# Heading\n\n![A pixel](${src})\n`;
+    const dir = folder({ 'notes/found.md': absolute(join(images, 'pixel.png')), 'notes/missing.md': absolute(join(images, 'gone.png')) });
+    const found = lpdf(['convert', '--input', 'notes/found.md'], dir);
+    assert.equal(found.status, 0, found.stderr);
+    assert(isPdf(found.stdout));
+    const missing = lpdf(['convert', '--input', 'notes/missing.md'], dir);
+    assert.equal(missing.status, 1);
+    assert(missing.stderr.startsWith(`Render error: Failed to read the image '${join(images, 'gone.png')}': `),
+      missing.stderr);
   });
 
   it('renders it in --template, with its front matter and the fields of --data as the data', () => {

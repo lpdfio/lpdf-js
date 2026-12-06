@@ -206,11 +206,20 @@ function codegen(args: string[]): void {
   }
   const seconds = (performance.now() - started) / 1000;
   if (output === undefined) {
-    process.stdout.write(source);
+    writeStdout(source);
     return;
   }
   writeOutput(output, source);
   printOutput(toRelative(output), seconds, Buffer.byteLength(source));
+}
+
+/** Writes to stdout, and fails as the native command does when what reads it stops early, with no stack trace. */
+function writeStdout(bytes: string | Uint8Array): void {
+  process.stdout.on('error', e => {
+    console.error(`Failed to write to stdout: ${errorText(e)}`);
+    process.exit(1);
+  });
+  process.stdout.write(bytes);
 }
 
 // ── convert ───────────────────────────────────────────────────────────────────
@@ -235,17 +244,21 @@ function engineFor(options: ConvertOptions): PdfEngine {
   return engine;
 }
 
+/** A `src` as the native command names it: an absolute path as it is, a relative one after the folder it is read from. */
+function shownPath(base: string, src: string): string {
+  return path.isAbsolute(src) ? src : path.join(base, src);
+}
+
 /**
  * Loads into `engine` the files `xml` names with a `src`, read relative to `base`. The images of a `.md` file are
  * named `markdown-image-N` and loaded apart, so they are skipped here.
  */
 function loadSources(engine: PdfEngine, xml: string, base: string): void {
   const read = (kind: string, src: string): Buffer => {
-    const file = path.resolve(base, src);
     try {
-      return readFileSync(file);
+      return readFileSync(path.resolve(base, src));
     } catch (e) {
-      return fail(`Failed to read the ${kind} '${path.join(base, src)}': ${errorText(e)}`);
+      return fail(`Failed to read the ${kind} '${shownPath(base, src)}': ${errorText(e)}`);
     }
   };
   for (const [key, src] of extractAssetSrcs(xml, 'font')) engine.loadFont(key, read('font', src));
@@ -307,12 +320,11 @@ async function renderMarkdownFile(
   loadSources(engine, xml, template === undefined ? '' : path.dirname(template));
   const markdownDir = path.dirname(input);
   images.forEach((src, index) => {
-    const file = path.join(markdownDir, src);
     let bytes: Buffer;
     try {
-      bytes = readFileSync(file);
+      bytes = readFileSync(path.resolve(markdownDir, src));
     } catch (e) {
-      return fail(`Failed to read the image '${file}': ${errorText(e)}`);
+      return fail(`Failed to read the image '${shownPath(markdownDir, src)}': ${errorText(e)}`);
     }
     engine.loadImage(`markdown-image-${index + 1}`, bytes);
   });
@@ -407,7 +419,7 @@ async function convert(args: string[]): Promise<void> {
   const seconds = (performance.now() - started) / 1000;
 
   if (output === undefined) {
-    process.stdout.write(pdf);
+    writeStdout(pdf);
     return;
   }
   writeOutput(output, pdf);
