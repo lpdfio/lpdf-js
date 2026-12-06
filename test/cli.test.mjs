@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { describe, it } from 'node:test';
+import { ROOT } from './snapshot_helper.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const cli = join(root, 'dist', 'cli.js');
@@ -269,6 +270,44 @@ describe('lpdf convert with a .md file', () => {
     const run = lpdf(['convert', '--input', 'doc.xml', '--template', 'template.xml'], dir);
     assert.equal(run.status, 1);
     assert.match(run.stderr, /^--template is the template of a \.md file; 'doc\.xml' is not one\n/);
+  });
+});
+
+describe('lpdf convert and the date of a file', () => {
+  // Core's test font: CI copies core's test/assets beside the tests, and in a core checkout ROOT is core.
+  const FONT = join(ROOT, 'test', 'assets', 'fonts', 'SourceSans3-Regular.otf');
+  const fontDoc = (output) => doc('<text>Hello</text>', { assets: `<font name="body" src="${FONT}"/>`, output })
+    .replace('<document>', '<document font="body">');
+  const now = () => new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+  /** The `YYYYMMDDHHmmSS` of the PDF's `/CreationDate`, or null. */
+  const creationDate = (pdf) => Buffer.from(pdf).toString('latin1').match(/\/CreationDate \(D:(\d{14})/)?.[1] ?? null;
+
+  it('dates a document that asks for PDF/A with the time it renders', () => {
+    const dir = folder({ 'doc.xml': fontDoc('<output pdfa="2b"/>') });
+    const before = now();
+    const run = lpdf(['convert', '--input', 'doc.xml', '--output', 'doc.pdf'], dir);
+    const after = now();
+    assert.equal(run.status, 0, run.stderr);
+    const date = creationDate(readFileSync(join(dir, 'doc.pdf')));
+    assert(date !== null && before <= date && date <= after, `${before} <= ${date} <= ${after}`);
+  });
+
+  it('leaves a document that asks for no standard undated, so it gives the same bytes', () => {
+    const dir = folder({ 'doc.xml': fontDoc('') });
+    const first = lpdf(['convert', '--input', 'doc.xml'], dir);
+    const second = lpdf(['convert', '--input', 'doc.xml'], dir);
+    assert.equal(first.status, 0, first.stderr);
+    assert.equal(creationDate(first.stdout), null);
+    assert.deepEqual(first.stdout, second.stdout);
+  });
+
+  it('dates the PDF/A document of a folder and not the others', () => {
+    const dir = folder({ 'in/archive.xml': fontDoc('<output pdfa="2b"/>'), 'in/plain.xml': fontDoc('') });
+    const run = lpdf(['convert', '--input', 'in', '--output', 'out'], dir);
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(run.stderr, '');
+    assert.notEqual(creationDate(readFileSync(join(dir, 'out', 'archive.pdf'))), null);
+    assert.equal(creationDate(readFileSync(join(dir, 'out', 'plain.pdf'))), null);
   });
 });
 

@@ -238,6 +238,17 @@ function checkEncryption(xml: string, skipEncryption: boolean): void {
   }
 }
 
+/**
+ * The native command's date: a file that meets PDF/A, PDF/UA or PDF/X carries the date it is made, and the engine has
+ * no clock, so a document whose `<output>` asks for one is dated `now`, to the second in UTC. Any other is left
+ * undated, so the same input gives the same bytes.
+ */
+function createdOnFor(xml: string, now: Date): string | undefined {
+  const standards = ['pdfa', 'pdfua', 'pdfx'];
+  const asks = xmlElements(xml, 'output').some(attributes => standards.some(name => attributes.has(name)));
+  return asks ? now.toISOString().replace(/\.\d+Z$/, 'Z') : undefined;
+}
+
 function engineFor(options: ConvertOptions): PdfEngine {
   const engine = new PdfEngine();
   if (options.license) engine.setLicenseKey(options.license);
@@ -270,7 +281,12 @@ function loadSources(engine: PdfEngine, xml: string, base: string): void {
   for (const [key, src] of extractAssetSrcs(xml, 'profile')) engine.loadProfile(key, read('profile', src));
 }
 
-async function renderXmlFile(input: string, data: string | undefined, options: ConvertOptions): Promise<Uint8Array> {
+async function renderXmlFile(
+  input: string,
+  data: string | undefined,
+  options: ConvertOptions,
+  now = new Date(),
+): Promise<Uint8Array> {
   const xml = readText(input);
   checkEncryption(xml, options.skipEncryption);
   const json = data === undefined ? undefined : readJson(data);
@@ -279,6 +295,7 @@ async function renderXmlFile(input: string, data: string | undefined, options: C
   return engine.render(xml, {
     data: json as Record<string, unknown> | undefined,
     skipEncryption: options.skipEncryption,
+    createdOn: createdOnFor(xml, now),
   });
 }
 
@@ -328,7 +345,11 @@ async function renderMarkdownFile(
     }
     engine.loadImage(`markdown-image-${index + 1}`, bytes);
   });
-  return engine.render(xml, { data: fields, skipEncryption: options.skipEncryption });
+  return engine.render(xml, {
+    data: fields,
+    skipEncryption: options.skipEncryption,
+    createdOn: createdOnFor(xml, new Date()),
+  });
 }
 
 /** Every `.xml` file of a folder, each to `<name>.pdf` in `outputDir`; a file that fails is skipped with its error. */
@@ -346,6 +367,9 @@ async function convertFolder(inputDir: string, outputDir: string, options: Conve
   }
   if (names.length === 0) fail(`No .xml files found in '${inputDir}'`);
 
+  // One reading for the whole folder, as the native command does: its dated files share one date.
+  const now = new Date();
+
   for (const name of names) {
     const xmlPath = path.join(inputDir, name);
     const stem = name.replace(/\.xml$/, '').replace(/\.lpdf$/, '');
@@ -353,7 +377,7 @@ async function convertFolder(inputDir: string, outputDir: string, options: Conve
     const started = performance.now();
     let pdf: Uint8Array;
     try {
-      pdf = await renderXmlFile(xmlPath, undefined, options);
+      pdf = await renderXmlFile(xmlPath, undefined, options, now);
     } catch (e) {
       console.error(`Skipping '${xmlPath}': ${errorText(e)}`);
       continue;
