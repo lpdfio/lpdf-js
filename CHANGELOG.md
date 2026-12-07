@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.40.1 — 2026-12-07
+### Command line
+
+- The package has a command, `lpdf`, for an app in any language, on Node.js 20 or later. `npx @lpdfio/lpdf` runs it with no install, and `npm install -g @lpdfio/lpdf` puts it on the `PATH`. Its options are under [Installation, command line](https://lpdf.io/docs/install/#command-line).
+- `lpdf convert` renders an XML file, a Markdown file, or each XML file of a folder to PDF, with `--data` for the JSON the document binds: `npx @lpdfio/lpdf convert --input invoice.xml --data invoice.json --output invoice.pdf`.
+- `lpdf codegen` writes the code that builds the same document, in JavaScript, Python, Java, C# or PHP: `npx @lpdfio/lpdf codegen --input invoice.xml --target dotnet --output Invoice.cs`.
+
 ## v0.40.0 (core) — 2026-12-06
 ### Splitting PDFs
 - `split` cuts an existing PDF into pieces, a PDF for each page scope given: `engine.split({ name: 'letters.pdf', pdf }, ['1', '2-4', '5-last'])`. A scope is written as a stamp's `page` is: a page, a range, a list such as `1,3-5`, `first`, `last`, `odd`, `even` or `each`. A piece holds the pages its scope names, each once, in the file's order, and pieces may share pages or leave pages out
