@@ -22,7 +22,8 @@ export const NoAttr = null;
  * ```ts
  * const { L, NoAttr } = require('@lpdfio/lpdf');
  *
- * const engine = L.engine().setLicenseKey(process.env.LPDF_KEY);
+ * const engine = L.engine();
+ * if (process.env.LPDF_KEY) engine.setLicenseKey(process.env.LPDF_KEY);
  *
  * const doc = L.document(NoAttr, [
  *   L.section(NoAttr, [
