@@ -20,7 +20,7 @@ export const NoAttr = null;
  *
  * @example
  * ```ts
- * const { L, NoAttr } = require('@lpdfio/lpdf');
+ * import { L, NoAttr } from '@lpdfio/lpdf';
  *
  * const engine = L.engine();
  * if (process.env.LPDF_KEY) engine.setLicenseKey(process.env.LPDF_KEY);
