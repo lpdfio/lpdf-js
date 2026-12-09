@@ -45,18 +45,6 @@ An ES module or a TypeScript file imports the same names:
 import { L, NoAttr } from '@lpdfio/lpdf'
 ```
 
-## Command line
-
-The package has a command, `lpdf`, that renders a document to PDF and
-writes the code that builds it, for JavaScript, Python, Java, C# or PHP:
-
-```bash
-npx @lpdfio/lpdf convert --input invoice.xml --data invoice.json --output invoice.pdf
-npx @lpdfio/lpdf codegen --input invoice.xml --target js --output invoice.js
-```
-
-`npm install -g @lpdfio/lpdf` puts `lpdf` on the `PATH`. Its options: [Installation, command line](https://lpdf.io/docs/install/?utm_campaign=sdk-node&utm_medium=referral&utm_source=readme#command-line).
-
 ## Requirements
 
 - Node.js 20 or later
