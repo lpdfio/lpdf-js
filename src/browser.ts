@@ -223,9 +223,9 @@ export interface LpdfBrowser {
      */
     splitEvery(source: PdfSource, pages: number, options?: SplitOptions): Promise<Uint8Array[]>;
     /**
-     * Ask the engine what a license key is: valid, expired, released after a paid key's term,
-     * for another product, and which license and key it is. Defaults to the key this renderer
-     * was created with.
+     * Ask the engine what a license key is: valid, expired, on a build released after its paid
+     * term, for another product, and which license and key it is. Defaults to the key this
+     * renderer was created with.
      *
      * The engine's own verdict, from the same code a render runs, so `licensed` here means
      * PDFs come out without the attribution line here.

@@ -94,8 +94,8 @@ export class PdfEngine {
   }
 
   /**
-   * Ask the engine what a license key is: valid, expired, released after a paid key's term,
-   * for another product, and which license and key it is.
+   * Ask the engine what a license key is: valid, expired, on a build released after its paid
+   * term, for another product, and which license and key it is.
    *
    * This is the engine's own verdict, from the same code a render runs — so `licensed` here
    * means PDFs come out without the attribution line here. A key the portal considers perfectly
