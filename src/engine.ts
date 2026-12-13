@@ -43,7 +43,8 @@ function startNodeWorker(events: RenderWorkerEvents): RenderWorker {
 let renderQueue: RenderQueue | undefined;
 
 /**
- * The clock the engine checks a key's expiry against.
+ * The clock the engine checks a Community key's expiry against. A paid key's term is compared
+ * with the engine's release date instead, which needs no clock.
  *
  * WebAssembly has no clock of its own, so an engine that is not told the time skips the expiry
  * check altogether — which is how an expired key used to render without the attribution line.
@@ -93,8 +94,8 @@ export class PdfEngine {
   }
 
   /**
-   * Ask the engine what a license key is: valid, expired, for another product, and which
-   * license and key it is.
+   * Ask the engine what a license key is: valid, expired, released after a paid key's term,
+   * for another product, and which license and key it is.
    *
    * This is the engine's own verdict, from the same code a render runs — so `licensed` here
    * means PDFs come out without the attribution line here. A key the portal considers perfectly
