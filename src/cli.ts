@@ -31,6 +31,9 @@ class InputError extends CommandError {}
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const wasm = (): CommandEngine => require('./wasm/lpdf.js') as CommandEngine;
 
+/** The environment variable `convert` reads the license key from when the command line gives none, as the native command does. */
+const LICENSE_KEY_VAR = 'LPDF_LICENSE_KEY';
+
 function fail(message: string): never {
   throw new CommandError(message);
 }
@@ -160,7 +163,7 @@ function printConvertHelp(): void {
   console.error('  --template <file.xml>      The document a .md file is rendered in, which holds a <markdown> that reads');
   console.error('                             the text from the data "markdown" and the front matter from the other fields.');
   console.error('                             Without it, a page of A4 with the page number');
-  console.error('  --license  <token>         License token (or set LPDF_LICENSE env var)');
+  console.error(`  --license  <token>         License token (or set ${LICENSE_KEY_VAR} env var)`);
   console.error('  --skip-encryption          Render a document whose <output> asks for encryption unencrypted. The command');
   console.error('                             line takes no passwords, which would show to anyone on the machine; an SDK does');
   console.error();
@@ -398,7 +401,7 @@ async function convert(args: string[]): Promise<void> {
   let output: string | undefined;
   let data: string | undefined;
   let template: string | undefined;
-  const options: ConvertOptions = { license: process.env.LPDF_LICENSE ?? '', skipEncryption: false };
+  const options: ConvertOptions = { license: process.env[LICENSE_KEY_VAR] ?? '', skipEncryption: false };
   for (let i = 0; i < args.length; i++) {
     switch (args[i]) {
       case '--help':
