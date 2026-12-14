@@ -6,6 +6,8 @@ import { L, type LicenseCheck, type LicenseStatus } from '../../src';
 const check: LicenseCheck = L.engine().checkLicenseKey('key');
 const status: LicenseStatus = check.status;
 const licensed: LicenseStatus = 'licensed';
+const afterTerm: LicenseStatus = 'released_after_term';
+const covers: string | undefined = check.covers;
 
 // @ts-expect-error valid is not a license status
 const unknown: LicenseStatus = 'valid';

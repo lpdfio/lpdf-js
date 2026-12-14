@@ -67,9 +67,10 @@ export const NoAttr = null;
 export type { LicenseCheck, LicenseStatus } from './license';
 
 /**
- * The clock the engine checks a key's expiry against. WebAssembly has none of its own, and an
- * engine that is not told the time skips the check entirely. A `bigint` because the engine takes
- * the seconds as an `i64`.
+ * The clock the engine checks a Community key's expiry against; a paid key's term is compared
+ * with the engine's release date instead. WebAssembly has none of its own, and an engine that is
+ * not told the time skips the check entirely. A `bigint` because the engine takes the seconds as
+ * an `i64`.
  */
 function nowUnix(): bigint {
     return BigInt(Math.floor(Date.now() / 1000));
@@ -222,8 +223,9 @@ export interface LpdfBrowser {
      */
     splitEvery(source: PdfSource, pages: number, options?: SplitOptions): Promise<Uint8Array[]>;
     /**
-     * Ask the engine what a license key is: valid, expired, for another product, and which
-     * license and key it is. Defaults to the key this renderer was created with.
+     * Ask the engine what a license key is: valid, expired, on a build released after its paid
+     * term, for another product, and which license and key it is. Defaults to the key this
+     * renderer was created with.
      *
      * The engine's own verdict, from the same code a render runs, so `licensed` here means
      * PDFs come out without the attribution line here.
