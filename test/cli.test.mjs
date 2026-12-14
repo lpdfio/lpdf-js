@@ -41,7 +41,7 @@ function folder(files = {}) {
 
 /** Runs the command in `cwd` with its stdout a pipe, as in a script, and gives what it printed. */
 function lpdf(args, cwd) {
-  const run = spawnSync(process.execPath, [cli, ...args], { cwd, env: { ...process.env, LPDF_LICENSE: '' } });
+  const run = spawnSync(process.execPath, [cli, ...args], { cwd, env: { ...process.env, LPDF_LICENSE_KEY: '' } });
   return { status: run.status, stdout: run.stdout, stderr: run.stderr.toString('utf8') };
 }
 
@@ -90,6 +90,12 @@ describe('lpdf convert', () => {
     assert.equal(run.status, 0, run.stderr);
     assert(isPdf(readFileSync(join(dir, 'out', 'doc.pdf'))));
     assert.match(run.stdout.toString(), /^ +[\d.]+s +[\d.]+ KB {3}out\/doc\.pdf \(1 page\)\n$/);
+  });
+
+  it('names LPDF_LICENSE_KEY in its help, the variable it reads the license key from', () => {
+    const run = lpdf(['convert', '--help'], folder());
+    assert.equal(run.status, 0);
+    assert.match(run.stderr, /\n {2}--license {2}<token> +License token \(or set LPDF_LICENSE_KEY env var\)\n/);
   });
 
   it('writes the PDF to stdout without --output', () => {

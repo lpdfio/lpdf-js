@@ -23,7 +23,7 @@ export const NoAttr = null;
  * import { L, NoAttr } from '@lpdfio/lpdf';
  *
  * const engine = L.engine();
- * if (process.env.LPDF_KEY) engine.setLicenseKey(process.env.LPDF_KEY);
+ * if (process.env.LPDF_LICENSE_KEY) engine.setLicenseKey(process.env.LPDF_LICENSE_KEY);
  *
  * const doc = L.document(NoAttr, [
  *   L.section(NoAttr, [
